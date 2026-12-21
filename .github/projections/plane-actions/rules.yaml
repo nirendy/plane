@@ -1,0 +1,10 @@
+format: projections.rules
+version: 0
+rules:
+  - id: action-has-handler
+    description: Every declared action must be handled explicitly.
+    enforcement: required
+    must:
+      select: { kind: request }
+      expression: "item.data.hasHandler == true"
+      message: "'Add an explicit handler for this action.'"

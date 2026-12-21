@@ -1,0 +1,17 @@
+{
+  "id": "plane-actions",
+  "title": "Plane \u00b7 Actions and handlers",
+  "extractor": {
+    "command": ["node", "tools/projections/extract.mjs"],
+    "sources": [
+      "tools/analysis/source.mjs",
+      "tools/projections/graph.mjs",
+      "tools/projections/extract.mjs"
+    ]
+  },
+  "renderer": "architecture",
+  "execution": {
+    "determinism": "pure",
+    "scope": ["src"]
+  }
+}

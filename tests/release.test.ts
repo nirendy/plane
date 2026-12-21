@@ -42,13 +42,3 @@ test("the browser can load the complete module graph but not private server file
     app.close();
   }
 });
-
-test("domain logic does not depend on infrastructure or the application layer", async () => {
-  const dir = import.meta.dir + "/../src/domain";
-  const compiler = new Bun.Transpiler({ loader: "ts" });
-  for (const file of new Bun.Glob("*.ts").scanSync(dir)) {
-    const code = await Bun.file(`${dir}/${file}`).text();
-    for (const entry of compiler.scan(code).imports)
-      expect(entry.path).toMatch(/^\.\/[a-z-]+$/);
-  }
-});

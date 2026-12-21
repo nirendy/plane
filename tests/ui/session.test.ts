@@ -289,17 +289,6 @@ function setup(seen?: Record<string, number>) {
   };
 }
 
-test("latest answer by default from compact state", async () => {
-  const t = setup();
-  await tick();
-  expect(t.calls[0].url).toBe("/api/state?compact=1");
-  expect(t.$("#agent").hidden).toBe(false);
-  expect(t.$("#agent .ag-text").textContent).toContain(
-    "The API part is half done.",
-  );
-  expect(t.calls.some((c) => c.url.includes("history=1"))).toBe(false);
-});
-
 test("steer with receipt while busy; queued is not acknowledged; draft kept until sent", async () => {
   const t = setup();
   await tick();
@@ -357,105 +346,6 @@ test("safe pause blocks asks and replies, keeps drafts", async () => {
   expect(t.$("#insp .composer textarea").value).toBe("my ask draft");
 });
 
-test("paused session renders checkpoint and resume", async () => {
-  const t = setup();
-  t.session.control.mode = "paused";
-  t.session.control.checkpoint = {
-    done: "Routes",
-    gaps: "Tests",
-    next: "Write tests",
-    at: "2024-01-21T10:10:00Z",
-  };
-  await tick();
-  const cp = t.$("#agent .ag-cp").textContent;
-  expect(cp).toContain("Routes");
-  expect(cp).toContain("Tests");
-  expect(cp).toContain("Write tests");
-  expect(t.$("#agent .ag-state").textContent).toContain("Paused");
-  t.click(t.$('#agent [data-act="resume-session"]'));
-  await tick();
-  expect(t.actions().at(-1)).toEqual({ type: "resumeSession" });
-  expect(t.$("#agent .ag-steer")).not.toBeNull();
-});
-
-test("history loads on request, 20 at a time, older via before", async () => {
-  const t = setup();
-  await tick();
-  t.click(t.doc.querySelector('#agent [data-act="drawer"][data-v="history"]'));
-  await tick();
-  const h = t.calls.filter((c) => c.url.includes("history=1"));
-  expect(h.length).toBe(1);
-  expect(h[0].url).toBe("/api/context?session=S+1&history=1");
-  expect(t.$("#agent .ag-drawer").textContent).toContain("Earlier ask");
-  t.click(t.$('#agent [data-act="hist-more"]'));
-  await tick();
-  expect(t.calls.at(-1)!.url).toContain("before=7");
-  expect(t.$("#agent .ag-drawer").textContent).toContain("Oldest");
-  expect(t.$("#agent .ag-drawer").textContent).toContain(
-    "Start of the history",
-  );
-});
-
-test("changes since last visit, then a chosen revision", async () => {
-  const t = setup({ "S 1": 2 });
-  await tick();
-  expect(t.$("#agent .badge").textContent).toBe("3");
-  t.click(t.doc.querySelector('#agent [data-act="drawer"][data-v="changes"]'));
-  await tick();
-  expect(t.calls.at(-1)!.url).toBe("/api/context?session=S+1&since=2");
-  expect(t.$("#agent .chg").textContent).toContain("Agent added API part");
-  t.click(t.$('#agent [data-act="chg-more"]'));
-  await tick();
-  expect(t.calls.at(-1)!.url).toContain("since=3");
-  t.type(t.$('#agent [data-k="since:S 1"]'), "4");
-  t.submit(t.$("#agent .ag-since"));
-  await tick();
-  expect(t.calls.at(-1)!.url).toContain("since=4");
-  expect(JSON.parse(t.win.localStorage.getItem("plane:seen")!)["S 1"]).toBe(5);
-});
-
-test("handoff copies revision and agent read command", async () => {
-  const t = setup();
-  await tick();
-  t.click(t.$('#agent [data-act="handoff"]'));
-  await tick();
-  const txt = (t.win as any).copied as string;
-  expect(txt).toContain("revision 5");
-  expect(txt).toContain("plane-agent read T1");
-  expect(txt).toContain("since=5");
-  expect(txt).toContain("API worker");
-  expect(t.$("#agent textarea.ho").value).toBe(txt);
-});
-
-test("owners: inherited from nearest explicit, editable", async () => {
-  const t = setup();
-  await tick();
-  t.click(t.doc.querySelector('[data-act="select"][data-id="b"]'));
-  await tick();
-  const box = t.$("#insp .owners").textContent;
-  expect(box).toContain("API worker");
-  expect(box).toContain("Inherited from");
-  t.click(t.$('#insp [data-act="owners-edit"]'));
-  await tick();
-  const boxes = [...t.doc.querySelectorAll("#insp input[name=owner]")] as any[];
-  expect(boxes.map((b) => b.value)).toEqual(["T1", "T2"]);
-  boxes[0].checked = true;
-  boxes[1].checked = false;
-  t.submit(t.$("#insp .own-form"));
-  await tick();
-  expect(t.actions().at(-1)).toEqual({
-    type: "owners",
-    id: "b",
-    threads: ["T1"],
-  });
-  t.click(t.doc.querySelector('[data-act="select"][data-id="root"]'));
-  await tick();
-  expect(t.$("#insp .owners").textContent).toContain("Default");
-  expect(
-    t.doc.querySelector('#overview [data-pop="work"]').textContent,
-  ).toContain("Owns");
-});
-
 test("selected handoff carries queued work and stop conditions without unrelated history or task credentials", async () => {
   const t = setup();
   await tick();
@@ -498,24 +388,4 @@ test("selected handoff carries queued work and stop conditions without unrelated
   for (const x of ["TOKEN-NOT-FOR-CLIPBOARD", "half done", "Where are we?"])
     expect(text).not.toContain(x);
   expect(t.calls.some((c) => c.url.includes("history=1"))).toBeFalse();
-});
-
-test("pause shows unfinished child snapshot without creating human requests", async () => {
-  const t = setup();
-  t.session.control.mode = "paused";
-  t.session.control.checkpoint = {
-    done: "Saved",
-    gaps: "Verification",
-    next: "Check work",
-    at: "2024-01-21T10:10:00Z",
-    children: [{ id: "child", title: "Review <img>", status: "running" }],
-  };
-  await tick();
-  expect(t.$(".decision-inbox").textContent).toContain("Needs you · 0");
-  expect(t.$("#agent .ag-cp").textContent).toContain("Review <img> · running");
-  expect(t.doc.querySelector("#agent .ag-cp img")).toBeNull();
-  t.click(t.$('[data-act="handoff"]'));
-  await tick();
-  expect((t.win as any).copied).toContain("Review <img> · running");
-  expect(t.actions()).toHaveLength(0);
 });

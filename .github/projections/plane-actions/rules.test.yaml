@@ -1,0 +1,27 @@
+format: projections.rule-tests
+version: 0
+cases:
+  - name: Unhandled action
+    extraction:
+      protocolVersion: 0
+      schema: architecture/v0
+      entities:
+        - {
+            id: pause,
+            kind: request,
+            label: pause,
+            data: { hasHandler: false },
+          }
+      relationships: []
+    expect:
+      action-has-handler:
+        { outcome: violation, violations: [{ entity: pause }] }
+  - name: Recognized action
+    extraction:
+      protocolVersion: 0
+      schema: architecture/v0
+      entities:
+        - { id: pause, kind: request, label: pause, data: { hasHandler: true } }
+      relationships: []
+    expect:
+      action-has-handler: { outcome: pass }

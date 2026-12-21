@@ -9,8 +9,14 @@
     "start": "bun src/server.ts",
     "test": "bun test tests",
     "check": "tsc --noEmit",
-    "format": "prettier --write src tests docs README.md package.json tsconfig.json",
-    "lint": "prettier --check src tests docs README.md package.json tsconfig.json"
+    "format": "prettier --write src tests tools .github package.json tsconfig.json",
+    "lint": "prettier --check src tests tools .github package.json tsconfig.json",
+    "policy": "bun tools/policy/check.mjs",
+    "verify": "bun run policy && bun run check && bun run lint && bun run test",
+    "projections": "projections check --trust --no-render && projections enforce --trust",
+    "structure": "projections show --trust -p plane-map",
+    "setup": "git config --local core.hooksPath .githooks",
+    "performance": "bun tools/performance/report.mjs"
   },
   "devDependencies": {
     "happy-dom": "21.0.4",

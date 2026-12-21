@@ -1,0 +1,30 @@
+{
+  "id": "plane-map",
+  "title": "Plane \u00b7 Complete repository \u00b7 lines by file",
+  "extractor": {
+    "command": ["node", "tools/projections/extract.mjs"],
+    "sources": [
+      "tools/analysis/source.mjs",
+      "tools/projections/graph.mjs",
+      "tools/projections/extract.mjs"
+    ]
+  },
+  "renderer": "file-packing",
+  "execution": {
+    "determinism": "pure",
+    "scope": [
+      "src",
+      "tools",
+      "tests",
+      "fixtures",
+      ".github",
+      ".githooks",
+      "package.json",
+      "tsconfig.json",
+      ".editorconfig",
+      ".gitignore",
+      "bun.lock",
+      ".projections-bookmarks.json"
+    ]
+  }
+}

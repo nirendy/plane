@@ -1,0 +1,17 @@
+{
+  "id": "plane-interfaces",
+  "title": "Plane \u00b7 Public interfaces",
+  "extractor": {
+    "command": ["node", "tools/projections/extract.mjs"],
+    "sources": [
+      "tools/analysis/source.mjs",
+      "tools/projections/graph.mjs",
+      "tools/projections/extract.mjs"
+    ]
+  },
+  "renderer": "database",
+  "execution": {
+    "determinism": "pure",
+    "scope": ["src"]
+  }
+}

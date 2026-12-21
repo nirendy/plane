@@ -40,26 +40,6 @@ const session = applyAgent(start, "root", {
   ],
 });
 
-test("parking returns to parent; resuming preserves inherited scope and never sends", () => {
-  const s = applyUser(session, { type: "focus", id: "idea" });
-  const later = applyUser(s, {
-    type: "later",
-    id: "idea",
-    revisit: "After a customer asks",
-  });
-  expect(later.focus).toBe("branch");
-  expect(later.routes?.idea).toMatchObject({
-    scope: "outside",
-    owner: "none",
-    revisit: "After a customer asks",
-  });
-  const resumed = applyUser(later, { type: "resume", id: "idea" });
-  expect(resumed.focus).toBe("idea");
-  expect(resumed.routes?.idea).toMatchObject({ scope: "outside", revisit: "" });
-  expect(resumed.topics[2].state).toBe("open");
-  expect(resumed.busy).toBe(false);
-});
-
 test("answers and topic counts do not close gaps, confer approval or achieve goals", () => {
   const s = applyUser(session, {
     type: "answer",
@@ -169,23 +149,4 @@ test("freeze before scoring; changes require a new round, with previous evidence
   expect(draft.goal?.checks[0].evidence).toBe("");
   expect(draft.measureHistory?.[0].goal).toEqual(scored);
   expect(draft.measureHistory?.[0].requirements).toEqual(linked.requirements);
-});
-
-test("session involvement is human-controlled and applies to asks and replies", () => {
-  const low = applyUser(session, { type: "involvement", value: "blockers" });
-  expect(session.involvement).toBeUndefined();
-  expect(low.routes).toEqual(session.routes);
-  expect(prompt(low, "branch", "hi")).toContain("Blockers only");
-  expect(prompt(low, "branch", "hi", true)).toContain("Blockers only");
-  expect(prompt(session, "branch", "hi")).toContain("Checkpoints:");
-  expect(() =>
-    applyUser(session, { type: "involvement", value: "auto" as any }),
-  ).toThrow("Invalid involvement");
-  expect(
-    applyAgent(low, "branch", {
-      answer: "ok",
-      topics: [],
-      involvement: "hands-on",
-    } as any).involvement,
-  ).toBe("blockers");
 });

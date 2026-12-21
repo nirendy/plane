@@ -1,0 +1,17 @@
+{
+  "id": "plane-domain",
+  "title": "Plane \u00b7 Conversation model",
+  "extractor": {
+    "command": ["node", "tools/projections/extract.mjs"],
+    "sources": [
+      "tools/analysis/source.mjs",
+      "tools/projections/graph.mjs",
+      "tools/projections/extract.mjs"
+    ]
+  },
+  "renderer": "database",
+  "execution": {
+    "determinism": "pure",
+    "scope": ["src"]
+  }
+}

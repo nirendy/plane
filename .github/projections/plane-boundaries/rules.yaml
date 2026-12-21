@@ -1,0 +1,23 @@
+format: projections.rules
+version: 0
+tables:
+  layers:
+    description: Allowed dependencies between Plane layers
+    key: data.name
+    columns: [imports]
+    rows:
+      - { key: domain, imports: [] }
+      - { key: runtime, imports: [] }
+      - { key: application, imports: [domain] }
+      - { key: adapters, imports: [application, domain, runtime] }
+      - { key: server, imports: [application, adapters, runtime] }
+      - { key: agent, imports: [runtime] }
+      - { key: web, imports: [] }
+rules:
+  - id: respect-boundaries
+    description: Keep domain rules independent and inject adapters through application ports.
+    enforcement: required
+    only:
+      scope: { from: { kind: layer } }
+      allow:
+        - to: { table: layers, columns: [imports], missing: violation }

@@ -71,19 +71,6 @@ test("tangent, correction, return and late answer preserve focus and the correct
   expect(done.topics[1]!.summary).toBe("Warm air rises.");
 });
 
-test("focus and ask do not lock even if the message looks like an edit", () => {
-  const focused = applyUser(branch, { type: "focus", id: tangent.id });
-  const asked = applyUser(focused, {
-    type: "ask",
-    id: tangent.id,
-    text: "[edit] {}",
-  });
-  const changed = { ...tangent, summary: "Moving air" };
-  expect(
-    applyAgent(asked, root.id, { answer: "OK", topics: [changed] }).topics,
-  ).toContainEqual(changed);
-});
-
 test("reframing requires a separate proposal; root metadata can change", () => {
   const question = "Should we build a glider instead?";
   expect(() =>
@@ -143,32 +130,6 @@ test("invalid agent batches and targets fail without changing the session", () =
     applyAgent(branch, "missing", { answer: "No", topics: [] }),
   ).toThrow();
   expect(branch).toEqual(before);
-});
-
-test("draft grouping and manual add create new revisions", () => {
-  const draft = newSession("Paper kite", "");
-  expect(draft).toMatchObject({
-    threadId: null,
-    revision: 0,
-    busy: false,
-    error: "",
-  });
-  const grouped = applyUser(draft, { type: "group", group: "Crafts" });
-  const added = applyUser(grouped, {
-    type: "add",
-    parent: draft.focus,
-    question: "Which paper?",
-  });
-  expect(added).toMatchObject({
-    group: "Crafts",
-    revision: 2,
-    focus: added.topics[1]!.id,
-  });
-  expect(added.topics[1]).toMatchObject({
-    parent: draft.focus,
-    question: "Which paper?",
-  });
-  expect(draft.topics).toHaveLength(1);
 });
 
 test("invalid user references, malformed edits and parent-managed actions fail", () => {

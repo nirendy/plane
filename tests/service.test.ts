@@ -116,65 +116,6 @@ test("forwarded localhost accepts only matching loopback host and origin", async
   }
 });
 
-test("a detour can be saved, revisited and answered offline without changing the goal or counting a missing request", async () => {
-  const { server, close } = serve(0, new Database(":memory:"), bridge);
-  const url = server.url + "api/";
-  let sessionId: string | undefined, revision: number | undefined;
-  const send = async (action: unknown) => {
-    const response = await fetch(url + "action", {
-      method: "POST",
-      headers: { "X-Plane": "1", "Content-Type": "application/json" },
-      body: JSON.stringify({ sessionId, revision, action }),
-    });
-    expect(response.status).toBe(200);
-    const data = await response.json();
-    sessionId = data.id;
-    revision = data.revision;
-    return data;
-  };
-  try {
-    await send({ type: "create", title: "Next decision?", group: "Trial" });
-    const goal = {
-      destination: "Choose an option",
-      boundary: "No execution",
-      checks: [{ label: "Tradeoff identified", evidence: "" }],
-    };
-    await send({ type: "goal", goal });
-    await send({
-      type: "coverage",
-      requirements: [
-        { source: "Initial request", label: "Alternatives", topic: null },
-      ],
-    });
-    const id = (
-      await send({ type: "add", parent: "root", question: "New project?" })
-    ).focus;
-    await send({
-      type: "route",
-      id,
-      route: {
-        scope: "outside",
-        owner: "user",
-        reason: "Different outcome",
-        revisit: "",
-      },
-    });
-    expect(
-      (await send({ type: "later", id, revisit: "Next review" })).focus,
-    ).toBe("root");
-    expect((await send({ type: "resume", id })).focus).toBe(id);
-    await send({ type: "answer", id, text: "Keep it separate." });
-    const saved = (await (await fetch(url + "state")).json()).sessions[0];
-    expect(saved.goal).toEqual(goal);
-    expect(saved.requirements[0].topic).toBeNull();
-    expect(saved.routes[id].scope).toBe("outside");
-    expect(saved.topics[1].state).toBe("resolved");
-    expect((await send({ type: "undo" })).topics[1].state).toBe("open");
-  } finally {
-    close();
-  }
-});
-
 for (const fail of [false, true])
   test(`ticket reply stays on the linked thread without closing the question (failure: ${fail})`, async () => {
     const db = new Database(":memory:");

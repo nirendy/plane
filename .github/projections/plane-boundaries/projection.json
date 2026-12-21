@@ -1,0 +1,17 @@
+{
+  "id": "plane-boundaries",
+  "title": "Plane \u00b7 Dependency boundaries",
+  "extractor": {
+    "command": ["node", "tools/projections/extract.mjs"],
+    "sources": [
+      "tools/analysis/source.mjs",
+      "tools/projections/graph.mjs",
+      "tools/projections/extract.mjs"
+    ]
+  },
+  "renderer": "architecture",
+  "execution": {
+    "determinism": "pure",
+    "scope": ["src"]
+  }
+}
