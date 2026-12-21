@@ -46,8 +46,8 @@ export class Graph {
     kind: string,
     node?: Evidence,
     data: Data = {},
+    id = `${kind}:${from}->${to}`,
   ) {
-    const id = `${kind}:${from}->${to}`;
     if (!this.relationships.has(id))
       this.relationships.set(id, {
         id,

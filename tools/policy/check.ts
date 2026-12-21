@@ -8,7 +8,10 @@ const git = (...args: string[]) =>
 const files = git("ls-files", "-z").split("\0").filter(Boolean);
 const read = (path: string) =>
   staged ? git("show", ":" + path) : readFileSync(path, "utf8");
+const renderer = ".github/projections/plane-sequence/renderer/";
 const allowed = [
+  /^\.github\/projections\/plane-sequence\/renderer\/(renderer\.json|index\.html|THIRD_PARTY_NOTICES\.txt)$/,
+  /^\.(prettierignore|gitattributes)$/,
   /^(knip\.json|package\.json|tsconfig(\.base)?\.json|\.oxlintrc\.json|\.dependency-cruiser\.json|stryker\.config\.json|bun\.lock|\.editorconfig|\.gitignore|\.projections-bookmarks\.json|\.githooks\/pre-commit)$/,
   /^\.github\/(renovate\.json|zizmor\.yml|workflows\/[\w-]+\.ya?ml)$/,
   /^\.github\/projections\/[\w-]+\/(projection\.json|rules(\.test)?\.yaml)$/,
@@ -24,7 +27,9 @@ const errors = [];
 for (const path of files) {
   if (
     (path.endsWith(".css") && read(path).includes("/*")) ||
-    (path.endsWith(".html") && read(path).includes("<!--"))
+    (!path.startsWith(renderer) &&
+      path.endsWith(".html") &&
+      read(path).includes("<!--"))
   )
     errors.push(`${path}: avoid comments`);
   if (!allowed.some((pattern) => pattern.test(path)))

@@ -27,7 +27,8 @@
     "workflows": "go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.9 && uvx zizmor==1.33.1 --config .github/zizmor.yml --offline .github/workflows",
     "replay": "bun test --preload ./tools/regressions/replay.ts",
     "architecture": "projections show --trust -p plane-workspaces",
-    "architecture:diff": "projections compare HEAD --definition head --trust --all"
+    "architecture:diff": "projections compare HEAD --definition head --trust --all",
+    "sequence": "projections show --trust -p plane-sequence"
   },
   "devDependencies": {
     "@plane/application": "workspace:*",

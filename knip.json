@@ -6,7 +6,8 @@
         "tools/projections/tests.ts",
         "tools/regressions/replay.ts",
         "tools/projections/workspaces.ts",
-        "tools/projections/interfaces.ts"
+        "tools/projections/interfaces.ts",
+        "tools/projections/sequence.ts"
       ],
       "project": ["tools/**/*.ts"],
       "ignoreBinaries": ["projections", "go", "uvx"]
