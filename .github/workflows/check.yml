@@ -14,7 +14,14 @@ jobs:
         with:
           bun-version: 1.3.14
       - run: bun install --frozen-lockfile --ignore-scripts
-      - run: bun run verify
+      - name: Verify workspaces, browser, tests and tools
+        run: bun run verify
+      - name: Lint and audit workflows
+        run: |
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.9
+          pipx run --spec zizmor==1.33.1 zizmor --config .github/zizmor.yml --offline .github/workflows
+      - name: Report duplication
+        run: bun run duplicates
       - run: bun audit --audit-level high
       - name: Synthetic navigation and handoff medians
         run: bun run performance >> "$GITHUB_STEP_SUMMARY"
@@ -25,7 +32,7 @@ jobs:
           trust: true
           enforce: true
           fail-on-error: true
-          snapshots: plane-map plane-tests plane-boundaries plane-actions plane-domain plane-protocol plane-interfaces plane-views github-actions-jobs-check
+          snapshots: plane-workspaces plane-map plane-tests plane-boundaries plane-actions plane-domain plane-protocol plane-interfaces plane-views github-actions-jobs-check
       - env:
           PROJECTIONS: ${{ steps.projections.outputs.cli-path }}
         run: '"$PROJECTIONS" check --trust --no-render'

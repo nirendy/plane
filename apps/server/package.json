@@ -1,0 +1,13 @@
+{
+  "name": "@plane/server",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@plane/local": "workspace:*",
+    "@plane/ui": "workspace:*"
+  },
+  "scripts": {
+    "check": "tsc -p tsconfig.json",
+    "start": "bun src/server.ts"
+  }
+}

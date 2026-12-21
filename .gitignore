@@ -9,3 +9,8 @@ dist/
 *.local
 .plane/
 plane-path-*.json
+
+.stryker-tmp/
+reports/
+test-results/
+playwright-report/

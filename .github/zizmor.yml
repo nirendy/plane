@@ -1,0 +1,4 @@
+rules:
+  dangerous-triggers:
+    ignore:
+      - projections-pull-request.yml:3

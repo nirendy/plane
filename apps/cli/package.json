@@ -1,0 +1,15 @@
+{
+  "name": "@plane/cli",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "plane-agent": "./src/agent.ts"
+  },
+  "dependencies": {
+    "@plane/agent-client": "workspace:*"
+  },
+  "scripts": {
+    "check": "tsc -p tsconfig.json",
+    "start": "bun src/agent.ts"
+  }
+}

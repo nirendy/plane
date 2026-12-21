@@ -1,0 +1,17 @@
+{
+  "name": "@plane/local",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/server.ts"
+  },
+  "dependencies": {
+    "@plane/application": "workspace:*",
+    "@plane/domain": "workspace:*",
+    "@plane/protocol": "workspace:*"
+  },
+  "scripts": {
+    "check": "tsc -p tsconfig.json",
+    "test": "bun test ./tests"
+  }
+}

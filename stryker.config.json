@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "mutate": ["packages/domain/src/**/*.ts"],
+  "testRunner": "command",
+  "commandRunner": {
+    "command": "bun test ./packages/domain/tests ./packages/application/tests"
+  },
+  "coverageAnalysis": "off",
+  "checkers": ["typescript"],
+  "plugins": ["@stryker-mutator/typescript-checker"],
+  "tsconfigFile": "packages/domain/tsconfig.json",
+  "reporters": ["clear-text", "progress"],
+  "concurrency": 2
+}

@@ -2,16 +2,16 @@
   "id": "plane-interfaces",
   "title": "Plane \u00b7 Public interfaces",
   "extractor": {
-    "command": ["node", "tools/projections/extract.mjs"],
+    "command": ["bun", "tools/projections/interfaces.ts"],
     "sources": [
-      "tools/analysis/source.mjs",
-      "tools/projections/graph.mjs",
-      "tools/projections/extract.mjs"
+      "tools/analysis/source.ts",
+      "tools/projections/graph.ts",
+      "tools/projections/interfaces.ts"
     ]
   },
   "renderer": "database",
   "execution": {
     "determinism": "pure",
-    "scope": ["src"]
+    "scope": ["apps", "packages"]
   }
 }

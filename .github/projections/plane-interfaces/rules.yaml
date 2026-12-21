@@ -1,0 +1,10 @@
+format: projections.rules
+version: 0
+rules:
+  - id: private-adapters
+    description: Keep concrete adapters behind the local runtime interface, including re-exports.
+    enforcement: required
+    must:
+      select: { kind: table }
+      expression: "size(item.data.?exposedAdapters.orValue([])) == 0"
+      message: "'Remove the adapter export. Expose the Plane operation instead.'"

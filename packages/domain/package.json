@@ -1,0 +1,16 @@
+{
+  "name": "@plane/domain",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./session": "./src/session.ts",
+    "./topics": "./src/topics.ts",
+    "./decisions": "./src/work/decisions.ts",
+    "./continuation": "./src/work/continuation.ts",
+    "./goals": "./src/work/goals.ts"
+  },
+  "scripts": {
+    "check": "tsc -p tsconfig.json",
+    "test": "bun test ./tests"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "schema": "plane.path.v1",
+  "planeSessionId": "00000000-0000-4000-8000-000000000001",
+  "revision": 12,
+  "threadId": "00000000-0000-4000-8000-000000000002",
+  "route": ["root", "direction"],
+  "focus": "root",
+  "topics": [
+    {
+      "id": "root",
+      "mode": "keep"
+    },
+    {
+      "id": "direction",
+      "mode": "keep"
+    },
+    {
+      "id": "archive",
+      "mode": "brief"
+    },
+    {
+      "id": "raw",
+      "mode": "omit"
+    },
+    {
+      "id": "decision",
+      "mode": "brief"
+    }
+  ],
+  "text": "Plane · Synthetic detour · r12\nGoal: Choose one priority\nBoundary: No archive import\nRoute: root → direction\nActual focus: root · open · checkpoints\nBack on the main path\nNext: Compare options\nDecision (checkpoint): Which outcome matters most?\nReference only. Check live state before acting. No new permissions.\nKeep: How can we reduce entry queues? [root; open; confirmed; in]\nKeep: Which gate should open first? [direction ← root; open; proposed; in] — Correction: a second gate is optional.\nBrief: Check last season’s attendance? [archive ← root; open; proposed; in] — The investigation found gaps. Import was not approved.\nBrief: Which outcome matters most? [decision ← root; open; proposed; in] — Compare cost and throughput.\nRead current state: plane-agent read 00000000-0000-4000-8000-000000000002"
+}

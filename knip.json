@@ -1,10 +1,21 @@
 {
-  "entry": [
-    "src/web/app.js",
-    "tests/**/*.test.ts",
-    "tools/projections/extract.mjs",
-    "tools/projections/tests.mjs"
-  ],
-  "project": ["src/**/*.{js,ts}", "tools/**/*.mjs", "tests/**/*.{js,ts}"],
-  "ignoreBinaries": ["projections"]
+  "workspaces": {
+    ".": {
+      "entry": [
+        "tests/**/*.test.ts",
+        "tools/projections/extract.ts",
+        "tools/projections/tests.ts",
+        "tools/regressions/replay.ts",
+        "tools/projections/workspaces.ts",
+        "tools/projections/interfaces.ts"
+      ],
+      "project": ["tools/**/*.ts", "tests/**/*.ts"],
+      "ignoreBinaries": ["projections", "go", "uvx"]
+    },
+    "apps/server": { "entry": ["src/server.ts"] },
+    "packages/*": {
+      "project": ["src/**/*.ts", "tests/**/*.ts"],
+      "entry": ["tests/**/*.test.ts"]
+    }
+  }
 }

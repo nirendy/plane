@@ -2,14 +2,17 @@
   "id": "plane-tests",
   "title": "Plane \u00b7 Test behavior and purpose",
   "extractor": {
-    "command": ["node", "tools/projections/tests.mjs"],
+    "command": ["bun", "tools/projections/tests.ts"],
     "sources": [
-      "tools/analysis/source.mjs",
-      "tools/projections/graph.mjs",
-      "tools/projections/tests.mjs",
-      "tools/analysis/test-cases.mjs"
+      "tools/analysis/source.ts",
+      "tools/projections/graph.ts",
+      "tools/projections/tests.ts",
+      "tools/analysis/test-cases.ts"
     ]
   },
   "renderer": "database",
-  "execution": { "determinism": "pure", "scope": ["tests"] }
+  "execution": {
+    "determinism": "pure",
+    "scope": ["apps", "packages", "tests"]
+  }
 }

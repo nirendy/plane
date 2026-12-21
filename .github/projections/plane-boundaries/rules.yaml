@@ -7,12 +7,20 @@ tables:
     columns: [imports]
     rows:
       - { key: domain, imports: [] }
+      - { key: protocol, imports: [domain] }
       - { key: runtime, imports: [] }
       - { key: application, imports: [domain] }
       - { key: adapters, imports: [application, domain, runtime] }
-      - { key: server, imports: [application, adapters, runtime] }
-      - { key: agent, imports: [runtime] }
-      - { key: web, imports: [] }
+      - {
+          key: local-tests,
+          imports: [local, adapters, application, domain, protocol, runtime],
+        }
+      - { key: local, imports: [application, adapters, protocol, runtime] }
+      - { key: server, imports: [local, assets] }
+      - { key: agent-client, imports: [protocol] }
+      - { key: cli, imports: [agent-client] }
+      - { key: assets, imports: [runtime] }
+      - { key: ui, imports: [protocol] }
 rules:
   - id: respect-boundaries
     description: Keep domain rules independent and inject adapters through application ports.

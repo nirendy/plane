@@ -1,0 +1,20 @@
+format: projections.rule-tests
+version: 0
+cases:
+  - name: A provider entry leaked beside the public runtime
+    extraction:
+      protocolVersion: 0
+      schema: database/v0
+      entities:
+        - id: runtime
+          kind: table
+          label: "@plane/local"
+          data: { exposedAdapters: [] }
+        - id: provider
+          kind: table
+          label: "@plane/local/provider"
+          data: { exposedAdapters: [t3Bridge] }
+      relationships: []
+    expect:
+      private-adapters:
+        { outcome: violation, violations: [{ entity: provider }] }

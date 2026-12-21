@@ -1,13 +1,7 @@
 {
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "strict": true,
-    "moduleDetection": "force",
-    "noEmit": true,
-    "module": "Preserve",
-    "target": "ESNext",
-    "moduleResolution": "bundler",
-    "types": ["bun"],
-    "skipLibCheck": true
+    "types": ["bun"]
   },
-  "include": ["src/**/*.ts"]
+  "include": ["tools", "tests", "packages/*/tests"]
 }

@@ -2,16 +2,16 @@
   "id": "plane-boundaries",
   "title": "Plane \u00b7 Dependency boundaries",
   "extractor": {
-    "command": ["node", "tools/projections/extract.mjs"],
+    "command": ["bun", "tools/projections/extract.ts"],
     "sources": [
-      "tools/analysis/source.mjs",
-      "tools/projections/graph.mjs",
-      "tools/projections/extract.mjs"
+      "tools/analysis/source.ts",
+      "tools/projections/graph.ts",
+      "tools/projections/extract.ts"
     ]
   },
   "renderer": "architecture",
   "execution": {
     "determinism": "pure",
-    "scope": ["src"]
+    "scope": ["apps", "packages"]
   }
 }

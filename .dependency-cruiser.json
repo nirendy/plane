@@ -1,0 +1,55 @@
+{
+  "forbidden": [
+    {
+      "name": "runtime-cycles",
+      "severity": "error",
+      "from": {},
+      "to": {
+        "circular": true,
+        "viaOnly": {
+          "dependencyTypesNot": ["type-only"]
+        }
+      }
+    },
+    {
+      "name": "resolve-imports",
+      "severity": "error",
+      "from": {},
+      "to": {
+        "couldNotResolve": true,
+        "pathNot": "^bun:(sqlite|test)$"
+      }
+    },
+    {
+      "name": "no-tests-in-source",
+      "severity": "error",
+      "from": {
+        "path": "^(apps|packages)/[^/]+/src/"
+      },
+      "to": {
+        "path": "(^|/)tests/"
+      }
+    },
+    {
+      "name": "packages-never-import-apps",
+      "severity": "error",
+      "from": {
+        "path": "^packages/"
+      },
+      "to": {
+        "path": "^apps/"
+      }
+    }
+  ],
+  "options": {
+    "doNotFollow": {
+      "path": "node_modules"
+    },
+    "tsPreCompilationDeps": true,
+    "enhancedResolveOptions": {
+      "exportsFields": ["exports"],
+      "conditionNames": ["import", "default", "types"],
+      "extensions": [".ts", ".js", ".json"]
+    }
+  }
+}

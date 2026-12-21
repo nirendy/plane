@@ -1,21 +1,12 @@
+import { isolatedSession, sessionResponse } from "./session";
 import { expect, test } from "bun:test";
-import { Database } from "bun:sqlite";
-import { serve } from "../../src/server";
-import { t3Bridge } from "../../src/adapters/t3/bridge";
 
 for (const missing of [false, true])
   test(`isolated pause: ${missing ? "unknown activity" : "unfinished descendants"} survives checkpoint and resume — resuming requires an honest record of unfinished work`, async () => {
     const threadId = `fixture-${crypto.randomUUID()}`;
-    const sent: string[] = [];
-    const bridge = t3Bridge(async (args, input) => {
-      if (args[0] === "list")
-        return [{ threadId, title: "Test", status: "running" }];
-      expect(args).toEqual(["send", threadId, "-"]);
-      sent.push(input!);
-      return { threadId, delivery: "queued" };
-    });
+
     const rows = [
-      { id: threadId, title: "Main", status: "running" },
+      { id: threadId, parent: null, title: "Main", status: "running" },
       { id: "child", parent: threadId, title: "Review", status: "running" },
       { id: "nested", parent: "child", title: "Check", status: "queued" },
       {
@@ -25,7 +16,7 @@ for (const missing of [false, true])
         status: "completed",
       },
     ];
-    const { server, close } = serve(0, new Database(":memory:"), bridge, () =>
+    const { server, close, sent } = isolatedSession(threadId, () =>
       missing ? null : rows,
     );
     const post = async (body: unknown, path = "action", code = 200) => {
@@ -35,13 +26,13 @@ for (const missing of [false, true])
         body: JSON.stringify(body),
       });
       expect(res.status).toBe(code);
-      return res.json();
+      return sessionResponse(res);
     };
     const read = async () => {
       const p = Bun.spawn(
         [
           process.execPath,
-          `${import.meta.dir}/../../src/agent.ts`,
+          `${import.meta.dir}/../../apps/cli/src/agent.ts`,
           "read",
           threadId,
         ],
@@ -107,12 +98,12 @@ for (const missing of [false, true])
         { ...publish, checkpoint: { ...checkpoint, children: [] } },
         "publish",
       );
-      expect(saved.control.mode).toBe("paused");
-      expect(saved.control.signals[0].status).toBe("acknowledged");
+      expect(saved.control!.mode).toBe("paused");
+      expect(saved.control!.signals[0].status).toBe("acknowledged");
       const children = missing
         ? null
         : rows.slice(1).filter((r) => r.status !== "completed");
-      expect(saved.control.checkpoint.children).toEqual(children);
+      expect(saved.control!.checkpoint!.children).toEqual(children);
       const paused = await read();
       expect(paused.checkpoint).toMatchObject(checkpoint);
       expect(paused.signals).toEqual([]);
@@ -122,13 +113,13 @@ for (const missing of [false, true])
         400,
       );
       const reopened = await action(paused.revision, { type: "resumeSession" });
-      expect(reopened.control.mode).toBe("open");
-      expect(reopened.control.checkpoint).toEqual(saved.control.checkpoint);
+      expect(reopened.control!.mode).toBe("open");
+      expect(reopened.control!.checkpoint).toEqual(saved.control!.checkpoint);
       expect(reopened.followUp).toBeUndefined();
       expect(reopened.brief?.request).toBeUndefined();
       expect(reopened.decisionQueue ?? []).toEqual([]);
       expect(sent).toHaveLength(1);
     } finally {
-      close();
+      await close();
     }
   });

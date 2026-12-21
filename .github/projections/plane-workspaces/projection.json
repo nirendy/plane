@@ -1,0 +1,14 @@
+{
+  "id": "plane-workspaces",
+  "title": "Plane · Apps, packages and ownership",
+  "extractor": {
+    "command": ["bun", "tools/projections/workspaces.ts"],
+    "sources": [
+      "tools/analysis/source.ts",
+      "tools/projections/graph.ts",
+      "tools/projections/workspaces.ts"
+    ]
+  },
+  "renderer": "architecture",
+  "execution": { "determinism": "pure", "scope": ["apps", "packages"] }
+}

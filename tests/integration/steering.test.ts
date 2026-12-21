@@ -1,22 +1,16 @@
+import { isolatedSession, sessionResponse } from "./session";
 import { expect, test } from "bun:test";
-import { Database } from "bun:sqlite";
-import { serve } from "../../src/server";
-import { t3Bridge } from "../../src/adapters/t3/bridge";
 
 for (const late of [false, true]) {
   test(`steering via HTTP and CLI is acknowledged once (${late ? "late" : "early"} delivery report) — out-of-order receipts must not duplicate the correction`, async () => {
     const threadId = `disposable-${crypto.randomUUID()}`;
-    const sent: string[] = [];
+
     const transport = Promise.withResolvers<void>();
-    const bridge = t3Bridge(async (args, input) => {
-      if (args[0] === "list")
-        return [{ threadId, title: "Fixture", status: "running" }];
-      expect(args).toEqual(["send", threadId, "-"]);
-      sent.push(input!);
-      if (late) await transport.promise;
-      return { threadId, delivery: "queued" };
-    });
-    const { server, close } = serve(0, new Database(":memory:"), bridge);
+    const { server, close, sent } = isolatedSession(
+      threadId,
+      undefined,
+      late ? transport.promise : undefined,
+    );
     const post = (body: unknown) =>
       fetch(new URL("/api/action", server.url), {
         method: "POST",
@@ -27,7 +21,7 @@ for (const late of [false, true]) {
       const child = Bun.spawn(
         [
           process.execPath,
-          `${import.meta.dir}/../../src/agent.ts`,
+          `${import.meta.dir}/../../apps/cli/src/agent.ts`,
           payload ? "publish" : "read",
           threadId,
         ],
@@ -48,7 +42,7 @@ for (const late of [false, true]) {
       return code ? err : JSON.parse(out);
     }
     try {
-      const s = await (
+      const s = await sessionResponse(
         await post({
           action: {
             type: "create",
@@ -56,8 +50,8 @@ for (const late of [false, true]) {
             title: "Fixture",
             group: "Tests",
           },
-        })
-      ).json();
+        }),
+      );
       const correction = {
         sessionId: s.id,
         revision: s.revision,
@@ -65,7 +59,7 @@ for (const late of [false, true]) {
       };
       const response = await post(correction);
       expect(response.status).toBe(200);
-      const signal = (await response.json()).control.signals[0];
+      const signal = (await sessionResponse(response)).control!.signals[0];
       expect((await post(correction)).status).toBe(409);
       expect(sent).toHaveLength(1);
       expect(sent[0]).toContain(signal.id);
@@ -94,18 +88,20 @@ for (const late of [false, true]) {
       const after = await cli();
       expect(after.signals).toEqual([]);
       expect(after.revision).toBe(saved.revision);
-      const map = await (
-        await fetch(new URL(`/api/map?thread=${threadId}`, server.url))
-      ).json();
+      const map = await sessionResponse(
+        await fetch(new URL(`/api/map?thread=${threadId}`, server.url)),
+      );
       expect(
-        map.history.filter((h: any) => h.text === receipt.result.answer),
+        map.history.filter(
+          (h: { text: string }) => h.text === receipt.result.answer,
+        ),
       ).toHaveLength(1);
-      expect(map.control.signals[0].status).toBe("acknowledged");
+      expect(map.control!.signals[0].status).toBe("acknowledged");
       expect(map.brief?.request).toBeUndefined();
       expect(sent).toHaveLength(1);
     } finally {
       transport.resolve();
-      close();
+      await close();
     }
   });
 }
