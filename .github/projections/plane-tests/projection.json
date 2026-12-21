@@ -1,6 +1,6 @@
 {
   "id": "plane-tests",
-  "title": "Plane \u00b7 Test behavior and purpose",
+  "title": "Plane \u00b7 Observed failures and corrections",
   "extractor": {
     "command": ["bun", "tools/projections/tests.ts"],
     "sources": [

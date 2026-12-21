@@ -16,7 +16,7 @@ const allowed = [
   /^apps\/(cli\/src\/agent\.ts|server\/src\/server\.ts|web\/(src\/index\.html|playwright\.config\.ts|tests\/[\w-]+\.test\.ts))$/,
   /^packages\/(domain|application|protocol|local|ui|agent-client)\/(src|tests)\/([\w-]+\/)*[\w.-]+\.ts$/,
   /^packages\/local\/src\/adapters\/t3\/(output|reply)\.json$/,
-  /^packages\/ui\/(src\/browser\/(app\.css|tsconfig\.json)|tests\/fixtures\/path-v1\.json)$/,
+  /^packages\/ui\/(src\/browser\/(app\.css|tsconfig\.json))$/,
   /^tools\/(analysis|policy|projections|performance|regressions)\/[\w-]+\.ts$/,
   /^tests\/integration\/[\w.-]+\.ts$/,
 ];
@@ -69,9 +69,9 @@ for (const path of files.filter((path) => /\.[cm]?[jt]s$/.test(path))) {
   if (path.endsWith(".test.ts")) {
     const cases = [...testCases(ts, file)];
     if (!cases.length) errors.push(`${path}: no discoverable test cases`);
-    for (const { what, why } of cases)
-      if (!what.trim() || !why.trim())
-        errors.push(`${path}: name the test “behavior — why it matters”`);
+    for (const { failure, correction, legacy } of cases)
+      if (legacy || !failure.trim() || !correction.trim())
+        errors.push(`${path}: name the test “observed failure → correction”`);
   }
   if (parseError(file)) errors.push(`${path}: parse error`);
   for (const node of walk(file)) {

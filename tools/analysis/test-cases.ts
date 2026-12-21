@@ -29,7 +29,12 @@ export function* testCases(ts: typeof TS, file: TS.SourceFile) {
   function* visit(
     node: TS.Node,
     bindings: Bindings,
-  ): Generator<{ node: TS.Node; what: string; why: string }> {
+  ): Generator<{
+    node: TS.Node;
+    failure: string;
+    correction: string;
+    legacy: boolean;
+  }> {
     if (ts.isForOfStatement(node)) {
       let array = node.expression;
       if (ts.isAsExpression(array)) array = array.expression;
@@ -49,8 +54,10 @@ export function* testCases(ts: typeof TS, file: TS.SourceFile) {
     if (ts.isCallExpression(node) && node.expression.getText() === "test") {
       const title = evaluate(node.arguments[0], bindings);
       if (typeof title !== "string") throw Error("Expected test title");
-      const [what, ...rest] = title.split(" — ");
-      yield { node, what, why: rest.join(" — ") };
+      const legacy = !title.includes(" → ");
+      const separator = legacy ? " — " : " → ";
+      const [failure, ...rest] = title.split(separator);
+      yield { node, failure, correction: rest.join(separator), legacy };
       return;
     }
     const children: TS.Node[] = [];

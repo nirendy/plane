@@ -17,7 +17,7 @@ export function planContext(
   }: {
     destination: (s: Session, tr: Tree) => string;
     rule: (s: Session, id: string) => string;
-    threadInfo: typeof import("./shared.js").threadInfo;
+    threadInfo: (id: string, session: Session) => { title: string };
   },
 ) {
   const end = destination(s, tr),
