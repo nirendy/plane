@@ -17,7 +17,12 @@ export interface ThreadGateway {
     text: string,
     reply?: boolean,
   ): Promise<MapResult>;
-  signal(id: string, message: string, claim?: () => boolean): Promise<string>;
+  signal(
+    id: string,
+    message: string,
+    claim?: () => boolean,
+    main?: string,
+  ): Promise<string>;
 }
 export type ThreadActivity = {
   id: string;

@@ -470,7 +470,7 @@ export function bindCommands({
       case "resume":
         if (cur())
           act({ type: "resume", id: S.tid }).then((r) => {
-            if (r) toast("Continuing here. Nothing was sent.");
+            if (r) toast("Topic reopened.");
           });
         break;
       case "return": {

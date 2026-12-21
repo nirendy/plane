@@ -54,8 +54,8 @@ const SIG = {
 function signalRow(s, g, tr) {
   const [cls, label, sub] = SIG[g.status] || ["", g.status, ""],
     t = tr?.by.get(g.topic);
-  return `<div class="sig ${cls}"><span class="sig-k">${g.kind === "pause" ? "Pause" : "Steer"} · ${esc(label)}${g.status === "sending" ? ' <span class="dot"></span>' : ""}</span>
-    ${g.kind === "steer" ? `<span class="sig-t">“${esc(g.text.length > 140 ? g.text.slice(0, 139) + "…" : g.text)}”</span>` : ""}
+  return `<div class="sig ${cls}"><span class="sig-k">${g.kind === "pause" ? "Pause" : g.kind === "change" ? "Saved change" : "Steer"} · ${esc(label)}${g.status === "sending" ? ' <span class="dot"></span>' : ""}</span>
+    ${g.recipient ? threadChip(g.recipient, s) : ""}${g.kind !== "pause" ? `<span class="sig-t">“${esc(g.text.length > 140 ? g.text.slice(0, 139) + "…" : g.text)}”</span>` : ""}
     <span class="sig-m">${t && t !== tr.root ? `on <button class="lnk" data-act="select" data-id="${esc(t.id)}">${esc(t.question.slice(0, 48))}</button> · ` : ""}${esc(fmt(g.at))}</span>
     ${g.note ? `<span class="sig-n">${esc(g.note)}</span>` : sub ? `<span class="sig-n muted">${sub}</span>` : ""}</div>`;
 }

@@ -50,7 +50,7 @@ function renderHead() {
     <div class="crumbs"><button class="btn ghost sm only-mobile" data-act="nav" aria-label="Sessions">☰</button>
       <span>${esc(s.title)}</span><span>·</span>
       <input class="groupin" data-k="group:${esc(s.id)}" value="${esc(draft("group:" + s.id, s.group))}" placeholder="Add group" aria-label="Session group">
-      <span>·</span><span title="${esc(s.threadId || "")}">${s.threadId ? "T3 · " + esc(thread?.title || "linked thread") : "Local session · nothing is sent"}</span>
+      <span>·</span><span title="${esc(s.threadId || "")}">${s.threadId ? "T3 · " + esc(thread?.title || "linked thread") + ((s.control?.mode ?? "open") === "open" ? " · Saved topic and goal changes notify the agent" : " · Edits stay local while paused") : "Local session · nothing is sent"}</span>
       <label title="${involvementModes[mode][1]} Permissions stay unchanged.">Involvement <select class="involvement" aria-label="Involvement for this session" ${s.busy ? "disabled" : ""}>${Object.entries(
         involvementModes,
       )

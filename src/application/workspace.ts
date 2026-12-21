@@ -1,3 +1,4 @@
+import { recipient, savedChange } from "./notifications";
 import { delivery } from "./delivery";
 import { reconcileInbox } from "../domain/decisions";
 import { continuation, transition, interrupt } from "../domain/continuation";
@@ -101,10 +102,35 @@ export function workspace(
   }
   const { ask, deliver, advance } = delivery({
     bridge,
+    undo: storePort.undo,
     sessions,
     latest,
     store,
   });
+  function saveEdit(s: Session, next: Session, action: Action) {
+    const undo = action.type === "undo";
+    const c = controls(s);
+    const reversed = undo
+      ? c.signals.find(
+          (x) =>
+            x.kind === "change" &&
+            !next.control?.signals.some((old) => old.id === x.id),
+        )
+      : undefined;
+    const signal = savedChange(next, action, readActivity, reversed);
+    if (!signal)
+      return store(
+        undo ? { ...next, control: s.control } : next,
+        undo ? undefined : s,
+      );
+    const signals = c.signals.filter((x) => x.id !== reversed?.id);
+    const saved = store(
+      { ...interrupt(next), control: { ...c, signals: [...signals, signal] } },
+      undo ? undefined : s,
+    );
+    void deliver(saved, signal);
+    return saved;
+  }
   function change({ sessionId, revision, action: a }: Change) {
     if (a.type === "create") {
       if (a.threadId != null) {
@@ -144,6 +170,8 @@ export function workspace(
       const x: Signal = {
         id: crypto.randomUUID(),
         kind: a.type,
+        recipient:
+          a.type === "steer" ? recipient(s, [a.id], readActivity) : s.threadId,
         at: new Date().toISOString(),
         topic: a.id,
         text,
@@ -207,7 +235,7 @@ export function workspace(
     if (a.type === "undo") {
       const old = storePort.undo(s.id);
       if (!old) throw Error("Only the latest local edit can be undone.");
-      return store({ ...old, revision: s.revision + 1 });
+      return saveEdit(s, { ...old, revision: s.revision + 1 }, a);
     }
     if (a.type === "guided") {
       if (!s.threadId) throw Error("Link a thread to reply.");
@@ -252,6 +280,7 @@ export function workspace(
         },
         delivery: {
           guided: true,
+          recipient: recipient(s, ids, readActivity),
           id: ids[0],
           text,
           related: ids.slice(1).map((id) => ({ id, text })),
@@ -293,6 +322,7 @@ export function workspace(
           ? {
               delivery: {
                 id: a.id,
+                recipient: recipient(s, [...seen], readActivity),
                 text: a.text,
                 ...(related.length
                   ? { related: related.map(({ id, text }) => ({ id, text })) }
@@ -305,7 +335,7 @@ export function workspace(
       void ask(pending, a.id, a.text, reply);
       return pending;
     }
-    return store(applyUser(s, a), s);
+    return saveEdit(s, applyUser(s, a), a);
   }
   function publish({
     threadId,

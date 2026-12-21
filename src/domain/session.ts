@@ -76,6 +76,7 @@ export type Session = {
   brief?: Brief;
   decisions?: Record<string, Decision>;
   delivery?: {
+    recipient?: string;
     id: string;
     text: string;
     status: "sending" | "received" | "failed";
@@ -147,7 +148,9 @@ export type Signal = {
   topic: string;
   text: string;
   at: string;
-  kind: "steer" | "pause";
+  kind: "steer" | "pause" | "change";
+  answerIndex?: number;
+  recipient?: string;
   status: "sending" | "queued" | "failed" | "acknowledged";
   note?: string;
 };

@@ -5,6 +5,8 @@ type Thread = {
   threadId: string;
   title: string;
   status: string;
+  archived?: boolean;
+  settled?: boolean;
   pendingRequestCount?: number;
   waitingForInput?: boolean;
   parentThreadId?: string | null;
@@ -54,12 +56,32 @@ export function t3Bridge(exec: Run = run) {
         !t.parentThreadId && /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(t.threadId),
     );
   }
+  async function destination(id: string, main: string) {
+    if (id === main) return (await list()).find((t) => t.threadId === id);
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9_:%.-]*$/.test(id)) return;
+    const { thread } = (await exec(["show", id, "--messages", "0"])) as {
+      thread: Thread;
+    };
+    if (
+      thread?.threadId === id &&
+      thread.parentThreadId === main &&
+      !thread.archived &&
+      !thread.settled &&
+      ["running", "idle"].includes(thread.status)
+    )
+      return thread;
+  }
   return {
     async threads() {
       return (await list()).map((t) => ({ id: t.threadId, title: t.title }));
     },
-    async signal(id: string, message: string, claim?: () => boolean) {
-      const t = (await list()).find((t) => t.threadId === id);
+    async signal(
+      id: string,
+      message: string,
+      claim?: () => boolean,
+      main = id,
+    ) {
+      const t = await destination(id, main);
       if (
         !t ||
         t.waitingForInput ||
@@ -86,10 +108,12 @@ export function t3Bridge(exec: Run = run) {
       text: string,
       reply = false,
     ): Promise<Result> {
-      const id = session.threadId;
-      if (!id)
+      const id = reply
+        ? (session.delivery?.recipient ?? session.threadId)
+        : session.threadId;
+      if (!id || !session.threadId)
         throw Error("Choose a linked T3 conversation to ask a question.");
-      const thread = (await list()).find((t) => t.threadId === id);
+      const thread = await destination(id, session.threadId);
       if (
         !thread ||
         thread.waitingForInput ||

@@ -7,9 +7,16 @@ interface DeliveryContext {
   bridge: ThreadGateway;
   sessions: SessionStore["sessions"];
   latest(id: string): Session;
-  store(session: Session): Session;
+  store(session: Session, undo?: Session): Session;
+  undo: SessionStore["undo"];
 }
-export function delivery({ bridge, sessions, latest, store }: DeliveryContext) {
+export function delivery({
+  bridge,
+  sessions,
+  latest,
+  store,
+  undo,
+}: DeliveryContext) {
   async function ask(s: Session, id: string, text: string, reply: boolean) {
     let answer: string | undefined;
     try {
@@ -76,7 +83,12 @@ export function delivery({ bridge, sessions, latest, store }: DeliveryContext) {
   async function deliver(s: Session, x: Signal) {
     let note: string, status: Signal["status"];
     try {
-      const delivery = await bridge.signal(s.threadId!, signalPrompt(s, x));
+      const delivery = await bridge.signal(
+        x.recipient ?? s.threadId!,
+        signalPrompt(s, x),
+        undefined,
+        s.threadId!,
+      );
       note = `T3: ${delivery}. Awaiting agent receipt.`;
       status = "queued";
     } catch (e) {
@@ -86,16 +98,19 @@ export function delivery({ bridge, sessions, latest, store }: DeliveryContext) {
     const now = latest(s.id),
       c = controls(now);
     if (!c.signals.some((t) => t.id === x.id && t.status === "sending")) return;
-    store({
-      ...now,
-      revision: now.revision + 1,
-      control: {
-        ...c,
-        signals: c.signals.map((t) =>
-          t.id === x.id ? { ...t, status, note } : t,
-        ),
+    store(
+      {
+        ...now,
+        revision: now.revision + 1,
+        control: {
+          ...c,
+          signals: c.signals.map((t) =>
+            t.id === x.id ? { ...t, status, note } : t,
+          ),
+        },
       },
-    });
+      undo(now.id),
+    );
   }
 
   const checking = new Set<string>();

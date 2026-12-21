@@ -40,10 +40,20 @@ async function setup() {
     });
   const schedule = () => publish({ followUp });
   const assign = () =>
-    change({
-      type: "route",
-      id: "root",
-      route: { owner: "agent", scope: "in", reason: "Review", revisit: "" },
+    publish({
+      result: {
+        answer: "Assigned",
+        topics: [],
+        routes: [
+          {
+            id: "root",
+            owner: "agent",
+            scope: "in",
+            reason: "Review",
+            revisit: "",
+          },
+        ],
+      },
     });
   return { app, state, change, publish, schedule, assign, mock, db, bridge };
 }
@@ -159,6 +169,9 @@ test("a decision holds dependent work but permits an expressly independent queue
   };
   const nextTicket = add("user"),
     independent = add("agent");
+  expect(() => publish({ followUp })).toThrow("pending signals");
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  publish({ ack: state().control!.signals.map((x) => x.id) });
   publish({
     followUp,
     queue: [

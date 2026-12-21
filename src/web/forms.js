@@ -293,7 +293,7 @@ export function bindForms({
           delete S.drafts[k];
           S.panel = null;
           render();
-          toast("Recorded here. Nothing was sent.");
+          toast("Answer saved.");
         }
       });
     } else if (f === "later") {

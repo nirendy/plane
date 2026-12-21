@@ -139,6 +139,8 @@ for (const fail of [false, true])
     const saved = app.state().sessions[0];
     expect(sent).toHaveLength(1);
     expect(sent[0]).toContain("User reply to a Needs you ticket");
+    expect(sent[0]).toContain("Act now within prior permissions");
+    expect(sent[0]).not.toContain("Discussion only");
     expect(sent[0]).toContain("Keep this local.");
     expect(sent[0]).toContain("One device");
     expect(saved.delivery).toMatchObject({

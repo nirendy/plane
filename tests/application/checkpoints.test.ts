@@ -103,7 +103,8 @@ test("branch context resolves inherited ownership and excludes unrelated latest 
     parent: "root",
     question: "Separate branch",
   }).focus;
-  pub([]);
+  pub([w.state().sessions[0].control!.signals[0].id]);
+  await tick();
   const scoped = w.read(
     new URLSearchParams({
       thread: "demo",
@@ -122,5 +123,84 @@ test("branch context resolves inherited ownership and excludes unrelated latest 
   expect(
     w.read(new URLSearchParams({ thread: "demo", topic: "root" })).answer,
   ).toBe("Read.");
+  db.close();
+});
+
+test("saved edits notify the inherited live owner once and undo supersedes the signal — silent corrections left the agent working from stale state", async () => {
+  const db = new Database(":memory:");
+  const sent: string[][] = [];
+  const main = { threadId: "main", status: "running" };
+  const child = {
+    threadId: "child",
+    parentThreadId: "main",
+    status: "running",
+  };
+  const bridge = t3Bridge(async (args, text) => {
+    if (args[0] === "list") return [main];
+    if (args[0] === "show") return { thread: child };
+    sent.push([args[1], text!]);
+    return { threadId: args[1], delivery: "queued" };
+  });
+  const w = workspace(
+    sqliteSessions(db),
+    bridge,
+    () => {},
+    () => [
+      { id: "child", parent: "main", status: child.status, title: "Side" },
+    ],
+  );
+  await w.refresh();
+  const first = w.change({
+    action: { type: "create", title: "Example", threadId: "main", group: "" },
+  });
+  const state = () => w.state().sessions[0];
+  const change = (action: Action) =>
+    w.change({ sessionId: first.id, revision: state().revision, action });
+  w.publish({
+    threadId: "main",
+    target: "root",
+    revision: first.revision,
+    result: {
+      answer: "Seed",
+      topics: [
+        {
+          ...first.topics[0],
+          id: "branch",
+          parent: "root",
+          question: "Which?",
+        },
+      ],
+    },
+  });
+  change({ type: "owners", id: "root", threads: ["child"] });
+  change({ type: "focus", id: "branch" });
+  const saved = change({
+    type: "edit",
+    id: "branch",
+    patch: { summary: "Corrected" },
+  });
+  expect(saved.control?.signals[0].status).toBe("sending");
+  await tick();
+  expect(sent).toHaveLength(1);
+  expect(sent[0][0]).toBe("child");
+  expect(sent[0][1]).toContain("read main topic=branch");
+  expect(sent[0][1]).not.toContain("Corrected");
+  expect(state().control!.signals[0].status).toBe("queued");
+  change({ type: "undo" });
+  await tick();
+  expect(state().topics[1].summary).not.toBe("Corrected");
+  expect(sent[1][1]).toContain("Undo");
+  expect(state().control!.signals.map((x) => x.status)).toEqual(["queued"]);
+  child.status = "completed";
+  change({ type: "answer", id: "branch", text: "Saved once" });
+  await tick();
+  expect(sent[2][0]).toBe("main");
+  expect(
+    w.read(new URLSearchParams({ thread: "main", topic: "branch" }))
+      .savedAnswer,
+  ).toBe("Answer: Saved once");
+  expect(
+    state().history.filter((h) => h.text.includes("Saved once")),
+  ).toHaveLength(1);
   db.close();
 });

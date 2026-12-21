@@ -122,19 +122,19 @@ const ANSWER = {
     "Answer here",
     "Your answer",
     "Save answer",
-    "Records your answer on this map and resolves the question. Nothing is sent to the agent.",
+    "Records your answer on this map and resolves the question. Open linked sessions notify the agent.",
   ],
   term: [
     "Define here",
     "What this term means here",
     "Save definition",
-    "Records the definition on this map and resolves the term. Nothing is sent.",
+    "Records the definition on this map and resolves the term. Open linked sessions notify the agent.",
   ],
   action: [
     "Record result",
     "What you checked and what you saw",
     "Save result",
-    "Records the result on this map and resolves the action. Nothing is sent.",
+    "Records the result on this map and resolves the action. Open linked sessions notify the agent.",
   ],
 };
 const PROMPTS = {
@@ -206,7 +206,7 @@ function ticketCard(s, t, tr, where) {
   const group = !others.length
     ? ""
     : `<details class="together" ${S.bundles[k]?.size ? "open" : ""}><summary>Answer together · ${others.filter((x) => x.parent === t.parent).length} under the same question</summary>
-    <p class="hint">Include only checked questions. Each uses its own draft if present, otherwise your reply above. One message to the main agent.</p>
+    <p class="hint">Include only checked questions. Each uses its own draft if present, otherwise your reply above. One message to the responsible agent, or the main session for shared work.</p>
     ${others.map((x) => `<label><input type="checkbox" name="related" value="${esc(x.id)}" ${S.bundles[k]?.has(x.id) ? "checked" : ""}>${x.parent === t.parent ? "<b>Related · </b>" : ""}${esc(x.question)}<small data-preview="${esc(x.id)}">${esc(draft("rep:" + s.id + ":" + x.id).trim() || "Use reply above")}</small></label>`).join("")}</details>`;
   let status = "";
   if (d?.status === "sending")
@@ -231,7 +231,7 @@ function ticketCard(s, t, tr, where) {
     <form class="tk-form" data-form="${linked ? "reply" : "local-answer"}" data-id="${esc(t.id)}">
       <textarea class="field" rows="2" data-k="${esc(k)}${where === "insp" ? "#i" : ""}" aria-label="Your reply" placeholder="${linked ? "Your reply. Nothing is sent until you press Reply to agent." : "Your answer. Local session: nothing is sent."}">${esc(txt)}</textarea>
       ${group}
-      <div class="row"><span class="note">${txt.trim() ? (linked ? "Draft · kept in this browser until sent" : "Local draft · this browser only") : linked ? "Sends to the linked T3 thread" : "Local session · nothing is sent"}</span><span class="sp"></span>
+      <div class="row"><span class="note">${txt.trim() ? (linked ? "Draft · kept in this browser until sent" : "Local draft · this browser only") : linked ? "Sends to the responsible T3 session" : "Local session · nothing is sent"}</span><span class="sp"></span>
         ${
           linked
             ? `<button class="btn primary sm" type="submit" ${sending || s.busy || !isOpen(s) ? `disabled title="${sending ? "Already sending. Wait for the agent." : !isOpen(s) ? PAUSED_TIP : "Wait for the current answer. Your draft stays here."}"` : ""}>${sending ? "Sending…" : d?.status === "failed" ? "Send again" : "Reply to agent"}</button>`
@@ -257,7 +257,7 @@ function movesBox(s, t, tr, base, canAsk) {
     );
   if (t.state === "parked")
     btns.push(
-      `<button class="btn sm primary" data-act="resume" title="Reopen and focus here. Nothing is sent.">Continue here</button>`,
+      `<button class="btn sm primary" data-act="resume" title="Reopen and focus here. Open linked sessions notify the agent.">Continue here</button>`,
     );
   else if (t.id !== s.focus)
     btns.push(
