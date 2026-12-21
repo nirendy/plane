@@ -25,7 +25,7 @@ jobs:
           trust: true
           enforce: true
           fail-on-error: true
-          snapshots: plane-map plane-boundaries plane-actions plane-domain plane-protocol plane-interfaces plane-views github-actions-jobs-check
+          snapshots: plane-map plane-tests plane-boundaries plane-actions plane-domain plane-protocol plane-interfaces plane-views github-actions-jobs-check
       - env:
           PROJECTIONS: ${{ steps.projections.outputs.cli-path }}
         run: '"$PROJECTIONS" check --trust --no-render'

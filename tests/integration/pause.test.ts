@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
-import { serve } from "../src/server";
-import { t3Bridge } from "../src/adapters/t3/bridge";
+import { serve } from "../../src/server";
+import { t3Bridge } from "../../src/adapters/t3/bridge";
 
 for (const missing of [false, true])
-  test(`isolated pause: ${missing ? "unknown activity" : "unfinished descendants"} survives checkpoint and resume`, async () => {
+  test(`isolated pause: ${missing ? "unknown activity" : "unfinished descendants"} survives checkpoint and resume — resuming requires an honest record of unfinished work`, async () => {
     const threadId = `fixture-${crypto.randomUUID()}`;
     const sent: string[] = [];
     const bridge = t3Bridge(async (args, input) => {
@@ -41,7 +41,7 @@ for (const missing of [false, true])
       const p = Bun.spawn(
         [
           process.execPath,
-          `${import.meta.dir}/../src/agent.ts`,
+          `${import.meta.dir}/../../src/agent.ts`,
           "read",
           threadId,
         ],

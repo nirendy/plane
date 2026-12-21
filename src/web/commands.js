@@ -47,6 +47,11 @@ export function bindCommands({
       v = b.dataset.v,
       s = sess();
     switch (b.dataset.act) {
+      case "open-recent":
+        S.view = "map";
+        S.review = false;
+        select(id, { center: true });
+        break;
       case "select":
         if (b.closest("#overview")) {
           b.closest("details").open = false;
@@ -70,6 +75,8 @@ export function bindCommands({
       case "session":
         if (id !== S.sid) {
           S.sid = id;
+          S.view = "auto";
+          S.review = false;
           S.tid = null;
           S.editing = false;
           S.panel = null;

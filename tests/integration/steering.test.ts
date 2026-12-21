@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
-import { serve } from "../src/server";
-import { t3Bridge } from "../src/adapters/t3/bridge";
+import { serve } from "../../src/server";
+import { t3Bridge } from "../../src/adapters/t3/bridge";
 
 for (const late of [false, true]) {
-  test(`steering via HTTP and CLI is acknowledged once (${late ? "late" : "early"} delivery report)`, async () => {
+  test(`steering via HTTP and CLI is acknowledged once (${late ? "late" : "early"} delivery report) — out-of-order receipts must not duplicate the correction`, async () => {
     const threadId = `disposable-${crypto.randomUUID()}`;
     const sent: string[] = [];
     const transport = Promise.withResolvers<void>();
@@ -27,7 +27,7 @@ for (const late of [false, true]) {
       const child = Bun.spawn(
         [
           process.execPath,
-          `${import.meta.dir}/../src/agent.ts`,
+          `${import.meta.dir}/../../src/agent.ts`,
           payload ? "publish" : "read",
           threadId,
         ],

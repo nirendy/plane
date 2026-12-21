@@ -289,7 +289,7 @@ function setup(seen?: Record<string, number>) {
   };
 }
 
-test("selected handoff carries queued work and stop conditions without unrelated history or task credentials", async () => {
+test("selected handoff carries queued work and stop conditions without unrelated history or task credentials — the next agent needs constraints, not private history or tokens", async () => {
   const t = setup();
   await tick();
   t.session.context = {

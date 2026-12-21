@@ -106,7 +106,22 @@ export function serve(
       if (path === "/api/state") {
         const state = app.state();
         if (params.get("compact") === "1")
-          for (const s of state.sessions) s.history = s.history.slice(-3);
+          for (const s of state.sessions) {
+            const events = repository
+              .changes(s.id, Math.max(0, s.revision - 20))
+              .reverse();
+            Object.assign(s, {
+              recentTopics: [
+                ...new Set(
+                  events.flatMap((event) => [
+                    ...(event.topics ?? []),
+                    event.topic,
+                  ]),
+                ),
+              ].slice(0, 12),
+            });
+            s.history = s.history.slice(-3);
+          }
         return Response.json({ ...state, activity: work }, { headers });
       }
       if (path === "/api/events") {

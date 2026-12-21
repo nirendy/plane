@@ -170,7 +170,7 @@ async function boot(session: any, onAction: (b: any) => any) {
   };
 }
 
-test("ticket options only draft; reply is explicit; draft kept until received; SSE keeps typing", async () => {
+test("ticket options only draft; reply is explicit; draft kept until received; SSE keeps typing — drafting is not sending and updates must not erase typing", async () => {
   let s = base();
   const app = await boot(s, (b) => {
     s = {
@@ -257,7 +257,7 @@ test("ticket options only draft; reply is explicit; draft kept until received; S
   expect(doc.querySelector('#moves [data-tk="q1"]')).not.toBeNull();
 });
 
-test("path preserves active work, pause and outstanding questions without exposing transcript or tokens", async () => {
+test("path preserves active work, pause and outstanding questions without exposing transcript or tokens — a context preview must preserve obligations without credentials", async () => {
   const s = base({
     followUp: {
       topic: "q1",
@@ -290,7 +290,7 @@ test("path preserves active work, pause and outstanding questions without exposi
   expect(posts.length).toBe(0);
 });
 
-test("path v1 download matches the preview, including corrected route, side branch and outstanding decision", async () => {
+test("path v1 download matches the preview, including corrected route, side branch and outstanding decision — the exported route must match what the user reviewed", async () => {
   const s = base({
     id: "00000000-0000-4000-8000-000000000001",
     threadId: "00000000-0000-4000-8000-000000000002",
@@ -431,5 +431,23 @@ test("path v1 download matches the preview, including corrected route, side bran
   const revised = await download();
   expect(revised.data.topics[2].mode).toBe("omit");
   expect(revised.raw).not.toContain("investigation found gaps");
+  expect(posts).toHaveLength(0);
+});
+
+test("large sessions surface the latest branch without changing focus — returning should not require searching the whole map", async () => {
+  const s = base();
+  for (let i = 0; i < 30; i++)
+    s.topics.push({ ...s.topics[1], id: "extra" + i, question: "Branch " + i });
+  s.recentTopics = ["extra6"];
+  const { click, $, posts } = await boot(s, () => {
+    throw Error("Unexpected write");
+  });
+  expect($('#head [data-v="now"]').getAttribute("aria-pressed")).toBe("true");
+  expect($("#map").hidden).toBe(true);
+  const rows = $("#moves").querySelectorAll('[data-act="open-recent"]');
+  expect(rows[0].textContent).toContain("Branch 6");
+  expect(rows.length).toBeLessThanOrEqual(4);
+  click(rows[0]);
+  expect($("#map").hidden).toBe(false);
   expect(posts).toHaveLength(0);
 });

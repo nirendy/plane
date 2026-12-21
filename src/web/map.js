@@ -86,6 +86,7 @@ function renderMap() {
     return;
   }
   empty.hidden = true;
+  if (S.view === "now") return;
   const tr = tree(s),
     { pos } = layout(tr);
   lastPos = pos;

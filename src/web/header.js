@@ -78,7 +78,7 @@ function renderHead() {
     ${s.busy ? `<span class="status busy"><span class="dot"></span>Agent thinking</span>` : ""}
     ${s.error ? `<span class="status err" title="${esc(s.error)}">⚠ ${esc(s.error.slice(0, 60))}</span>` : ""}
     ${S.pending ? `<span class="status muted">Saving…</span>` : ""}
-    <span class="seg" role="group" aria-label="View"><button data-act="view" data-v="path" aria-pressed="${S.view === "path"}">Path</button><button data-act="view" data-v="moves" aria-pressed="${S.view === "moves"}" title="Next moves (M)">Next moves</button><button data-act="view" data-v="map" aria-pressed="${S.view === "map"}" title="Map (M)">Map</button></span>
+    <span class="seg" role="group" aria-label="View"><button data-act="view" data-v="now" aria-pressed="${S.view === "now"}">Now</button><button data-act="view" data-v="path" aria-pressed="${S.view === "path"}">Path</button><button data-act="view" data-v="moves" aria-pressed="${S.view === "moves"}" title="Next moves (M)">Next moves</button><button data-act="view" data-v="map" aria-pressed="${S.view === "map"}" title="Map (M)">Map</button></span>
     <button class="btn sm" data-act="undo" title="Undo last change (Z)">Undo</button>
     <button class="btn ghost sm" data-act="help" aria-label="Keyboard shortcuts">?</button>
   </div>`;

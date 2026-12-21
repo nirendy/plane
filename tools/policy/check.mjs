@@ -1,3 +1,4 @@
+import { testCases } from "../analysis/test-cases.mjs";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { analyze, layer } from "../analysis/source.mjs";
@@ -15,7 +16,7 @@ const allowed = [
   /^src\/adapters\/t3\/(output|reply)\.json$/,
   /^src\/web\/[\w-]+\.(js|html|css)$/,
   /^tools\/(analysis|policy|projections|performance)\/[\w-]+\.mjs$/,
-  /^tests\/(ui\/)?[\w-]+\.test\.ts$/,
+  /^tests\/(domain|application|adapters|integration|ui)\/[\w-]+\.test\.ts$/,
   /^tests\/ui\/bundle\.js$/,
   /^fixtures\/path-v1\.json$/,
 ];
@@ -54,6 +55,13 @@ for (const path of files.filter((path) => /\.[cm]?[jt]s$/.test(path))) {
   const file =
     sources.get(path) ??
     ts.createSourceFile(path, read(path), ts.ScriptTarget.Latest, true);
+  if (path.endsWith(".test.ts")) {
+    const cases = [...testCases(ts, file)];
+    if (!cases.length) errors.push(`${path}: no discoverable test cases`);
+    for (const { what, why } of cases)
+      if (!what.trim() || !why.trim())
+        errors.push(`${path}: name the test “behavior — why it matters”`);
+  }
   if (file.parseDiagnostics.length) errors.push(`${path}: parse error`);
   for (const node of walk(file)) {
     if (

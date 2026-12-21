@@ -1,0 +1,15 @@
+{
+  "id": "plane-tests",
+  "title": "Plane \u00b7 Test behavior and purpose",
+  "extractor": {
+    "command": ["node", "tools/projections/tests.mjs"],
+    "sources": [
+      "tools/analysis/source.mjs",
+      "tools/projections/graph.mjs",
+      "tools/projections/tests.mjs",
+      "tools/analysis/test-cases.mjs"
+    ]
+  },
+  "renderer": "database",
+  "execution": { "determinism": "pure", "scope": ["tests"] }
+}

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { applyAgent, applyUser, newSession } from "../src/domain/topics";
-import type { Topic } from "../src/domain/session";
+import { applyAgent, applyUser, newSession } from "../../src/domain/topics";
+import type { Topic } from "../../src/domain/session";
 
 const start = newSession("How to build a kite?", "Workshop", "test-thread");
 const root = start.topics[0]!;
@@ -22,7 +22,7 @@ const branch = applyAgent(start, root.id, {
 });
 
 for (const stance of ["confirmed", "rejected"] as const) {
-  test(`only the user can set or reverse ${stance}`, () => {
+  test(`only the user can set or reverse ${stance} — a proposal must not impersonate a user decision`, () => {
     const decision = { ...tangent, stance };
     for (const s of [start, branch]) {
       expect(() =>
@@ -41,7 +41,7 @@ for (const stance of ["confirmed", "rejected"] as const) {
   });
 }
 
-test("invalid agent batches and targets fail without changing the session", () => {
+test("invalid agent batches and targets fail without changing the session — one invalid edit must not corrupt the map", () => {
   const before = structuredClone(branch);
   const invalid: Topic[][] = [
     [leaf, leaf],

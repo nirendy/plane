@@ -1,8 +1,8 @@
-import { sqliteSessions } from "../src/adapters/sqlite";
+import { sqliteSessions } from "../../src/adapters/sqlite";
 import { test, expect } from "bun:test";
 import { Database } from "bun:sqlite";
-import { workspace } from "../src/application/workspace";
-import { t3Bridge } from "../src/adapters/t3/bridge";
+import { workspace } from "../../src/application/workspace";
+import { t3Bridge } from "../../src/adapters/t3/bridge";
 
 const done = [{ id: "example", status: "completed" }];
 const followUp = { topic: "root", task: "Compare the two map paths." };
@@ -48,7 +48,7 @@ async function setup() {
   return { app, state, change, publish, schedule, assign, mock, db, bridge };
 }
 
-test("follow-up needs an explicit assignment and completed turn; claimed once across restarts", async () => {
+test("follow-up needs an explicit assignment and completed turn; claimed once across restarts — one assignment must not launch twice", async () => {
   const { app, state, assign, schedule, publish, mock, db, bridge } =
     await setup();
   expect(() => schedule()).toThrow();
@@ -85,7 +85,7 @@ test("follow-up needs an explicit assignment and completed turn; claimed once ac
   db.close();
 });
 
-test("pending permission, interruption, uncertain send and cancellation never replay", async () => {
+test("pending permission, interruption, uncertain send and cancellation never replay — uncertain delivery is not permission to retry", async () => {
   for (const reason of ["permission", "cancel", "interrupt", "error"]) {
     const { app, state, assign, schedule, change, mock, db } = await setup();
     assign();
@@ -110,7 +110,7 @@ test("pending permission, interruption, uncertain send and cancellation never re
   }
 });
 
-test("steering and pausing supersede an in-flight check", async () => {
+test("steering and pausing supersede an in-flight check — a newer instruction takes precedence over an old claim", async () => {
   for (const type of ["pause", "steer"]) {
     const { app, state, assign, schedule, change, mock, db } = await setup();
     assign();
@@ -127,7 +127,7 @@ test("steering and pausing supersede an in-flight check", async () => {
   }
 });
 
-test("pause keeps unfinished work visible without rearming it", async () => {
+test("pause keeps unfinished work visible without rearming it — a pause must not lose or silently restart work", async () => {
   const { app, assign, publish, state, change, db, mock } = await setup();
   assign();
   publish({ followUp, queue: [{ topic: "root", task: "Another step" }] });
@@ -145,7 +145,7 @@ test("pause keeps unfinished work visible without rearming it", async () => {
   db.close();
 });
 
-test("a decision holds dependent work but permits an expressly independent queued check", async () => {
+test("a decision holds dependent work but permits an expressly independent queued check — a decision should block only dependent work", async () => {
   const { app, assign, change, publish, state, db } = await setup();
   assign();
   const add = (owner: "user" | "agent") => {

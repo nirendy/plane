@@ -88,6 +88,7 @@ function renderLoose(s, m) {
   });
   m.innerHTML = `<div class="mv-wrap"><div class="row"><b>Review loose ends · ${open.length}</b><button class="btn sm" data-act="view" data-v="moves">Back to next moves</button></div><p class="hint">Suggestions only. Includes open parents and parked topics. Backlog stays local. Mark done resolves only this topic, without approval.</p>${rows.join("") || "<p>No loose ends.</p>"}</div>`;
 }
+import { renderNow } from "./now.js";
 function renderMoves() {
   const s = sess(),
     m = $("#moves");
@@ -98,6 +99,7 @@ function renderMoves() {
     return;
   }
   m.hidden = false;
+  if (S.view === "now") return renderNow(s, m);
   if (S.view === "path") return renderPath(s, m);
   if (S.review) return renderLoose(s, m);
   const tr = tree(s),

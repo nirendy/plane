@@ -1,9 +1,9 @@
-import { sqliteSessions } from "../src/adapters/sqlite";
+import { sqliteSessions } from "../../src/adapters/sqlite";
 import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
-import { serve } from "../src/server";
-import { t3Bridge } from "../src/adapters/t3/bridge";
-import { workspace } from "../src/application/workspace";
+import { serve } from "../../src/server";
+import { t3Bridge } from "../../src/adapters/t3/bridge";
+import { workspace } from "../../src/application/workspace";
 
 const bridge = t3Bridge(async (args) =>
   args[0] === "list"
@@ -23,7 +23,7 @@ const create = {
   },
 } as const;
 
-test("session edits survive reopening; undo invalidates stale writes and local drafts stay offline", () => {
+test("session edits survive reopening; undo invalidates stale writes and local drafts stay offline — a stale tab must not undo a newer change", () => {
   const db = new Database(":memory:");
   const open = () => workspace(sqliteSessions(db), bridge, () => {});
   const s = open().change({
@@ -51,7 +51,7 @@ test("session edits survive reopening; undo invalidates stale writes and local d
   db.close();
 });
 
-test("forwarded localhost accepts only matching loopback host and origin", async () => {
+test("forwarded localhost accepts only matching loopback host and origin — another website must not control the local agent", async () => {
   const { server, close } = serve(0, new Database(":memory:"), bridge);
   const get = (host: string, origin = host) =>
     fetch(server.url + "api/state", {
@@ -69,7 +69,7 @@ test("forwarded localhost accepts only matching loopback host and origin", async
 });
 
 for (const fail of [false, true])
-  test(`ticket reply stays on the linked thread without closing the question (failure: ${fail})`, async () => {
+  test(`ticket reply stays on the linked thread without closing the question (failure: ${fail}) — delivery is not approval`, async () => {
     const db = new Database(":memory:");
     const sent: string[] = [];
     const app = workspace(
@@ -154,7 +154,7 @@ for (const fail of [false, true])
     db.close();
   });
 
-test("inbox preserves a decision behind a blocker, survives updates and failure, advances only after receipt", async () => {
+test("inbox preserves a decision behind a blocker, survives updates and failure, advances only after receipt — a failed reply must not bury a decision", async () => {
   const db = new Database(":memory:");
   let fail = true;
   const app = workspace(

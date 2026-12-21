@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { applyUser, applyAgent, newSession } from "../src/domain/topics";
-import { prompt } from "../src/application/prompt";
+import { applyUser, applyAgent, newSession } from "../../src/domain/topics";
+import { prompt } from "../../src/application/prompt";
 const start = newSession("Choose a release", "Projects");
 const branch = {
   ...start.topics[0]!,
@@ -40,7 +40,7 @@ const session = applyAgent(start, "root", {
   ],
 });
 
-test("the agent can suggest initial goals but cannot award credit or replace user scope", () => {
+test("the agent can suggest initial goals but cannot award credit or replace user scope — the agent cannot grade its own work", () => {
   const change = {
     answer: "Changed",
     topics: [],
@@ -81,7 +81,7 @@ test("the agent can suggest initial goals but cannot award credit or replace use
   expect(p).toContain("Need a comparison");
 });
 
-test("freeze before scoring; changes require a new round, with previous evidence preserved", () => {
+test("freeze before scoring; changes require a new round, with previous evidence preserved — changing the target must not rewrite earlier scores", () => {
   const scored = {
     ...goal,
     checks: [

@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
-import { serve } from "../src/server";
-import { t3Bridge } from "../src/adapters/t3/bridge";
+import { serve } from "../../src/server";
+import { t3Bridge } from "../../src/adapters/t3/bridge";
 
-test("the browser can load the complete module graph but not private server files", async () => {
+test("the browser can load the complete module graph but not private server files — the browser needs its assets but not private data", async () => {
   const app = serve(
     0,
     new Database(":memory:"),

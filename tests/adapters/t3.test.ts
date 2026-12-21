@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { t3Bridge } from "../src/adapters/t3/bridge";
-import type { Session } from "../src/domain/session";
+import { t3Bridge } from "../../src/adapters/t3/bridge";
+import type { Session } from "../../src/domain/session";
 const session = {
   threadId: "demo",
   focus: "q",
@@ -8,7 +8,7 @@ const session = {
   history: [],
 } as Session;
 
-test("private local draft, busy, pending and missing threads never send", async () => {
+test("private local draft, busy, pending and missing threads never send — an unavailable thread must not receive a prompt", async () => {
   for (const row of [
     { threadId: "different" },
     { status: "running" },
@@ -27,7 +27,7 @@ test("private local draft, busy, pending and missing threads never send", async 
   }
 });
 
-test("ticket replies refuse a pending T3 input even during a running turn", async () => {
+test("ticket replies refuse a pending T3 input even during a running turn — a reply must not authorize unrelated work", async () => {
   const bridge = t3Bridge(async (args) => {
     expect(args).toEqual(["list"]);
     return [{ threadId: "demo", status: "running", pendingRequestCount: 1 }];
@@ -37,7 +37,7 @@ test("ticket replies refuse a pending T3 input even during a running turn", asyn
   );
 });
 
-test("one compact trial response, without history, unrelated topics or repeated ratings", async () => {
+test("one compact trial response, without history, unrelated topics or repeated ratings — a score belongs to exactly one trial", async () => {
   const text = "Succeeded: no. My effort: 3/5.";
   const s = {
     ...session,

@@ -1,9 +1,9 @@
-import { sqliteSessions } from "../src/adapters/sqlite";
+import { sqliteSessions } from "../../src/adapters/sqlite";
 import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
-import { workspace } from "../src/application/workspace";
-import { t3Bridge } from "../src/adapters/t3/bridge";
-import type { Action } from "../src/domain/session";
+import { workspace } from "../../src/application/workspace";
+import { t3Bridge } from "../../src/adapters/t3/bridge";
+import type { Action } from "../../src/domain/session";
 
 async function setup(waiting = false) {
   const db = new Database(":memory:");
@@ -44,7 +44,7 @@ async function setup(waiting = false) {
 }
 const tick = () => new Promise<void>((resolve) => setImmediate(resolve));
 
-test("pause and steer survive a pending response; queue is not receipt; no silent resumption", async () => {
+test("pause and steer survive a pending response; queue is not receipt; no silent resumption — a late answer must not erase a stop request", async () => {
   const { db, get, act, pub, answer, messages } = await setup();
   act({ type: "ask", id: "root", text: "Start" });
   act({ type: "steer", id: "root", text: "Focus on the handoff." });
@@ -77,7 +77,7 @@ test("pause and steer survive a pending response; queue is not receipt; no silen
   db.close();
 });
 
-test("pending T3 input does not consume a signal; local recovery and thread boundaries", async () => {
+test("pending T3 input does not consume a signal; local recovery and thread boundaries — steering must not answer a pending permission", async () => {
   const { db, get, act, pub, messages } = await setup(true);
   act({ type: "steer", id: "root", text: "Correction" });
   await tick();
@@ -95,7 +95,7 @@ test("pending T3 input does not consume a signal; local recovery and thread boun
   db.close();
 });
 
-test("branch context resolves inherited ownership and excludes unrelated latest answers", async () => {
+test("branch context resolves inherited ownership and excludes unrelated latest answers — a scoped handoff must not reveal another branch", async () => {
   const { db, w, act, pub } = await setup();
   act({ type: "owners", id: "root", threads: ["demo"] });
   const child = act({

@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { newSession, applyAgent, applyUser } from "../src/domain/topics";
-import { prompt } from "../src/application/prompt";
+import { newSession, applyAgent, applyUser } from "../../src/domain/topics";
+import { prompt } from "../../src/application/prompt";
 
-test("festival replay: return to the original question with the correction but not the parked investigation", () => {
+test("festival replay: return to the original question with the correction but not the parked investigation — the next reply needs the correction without the detour", () => {
   const original = "How can we reduce entry queues?";
   let s = newSession(original, "Replay", "isolated");
   const ask = (text: string) => {

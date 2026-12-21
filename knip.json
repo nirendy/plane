@@ -2,7 +2,8 @@
   "entry": [
     "src/web/app.js",
     "tests/**/*.test.ts",
-    "tools/projections/extract.mjs"
+    "tools/projections/extract.mjs",
+    "tools/projections/tests.mjs"
   ],
   "project": ["src/**/*.{js,ts}", "tools/**/*.mjs", "tests/**/*.{js,ts}"],
   "ignoreBinaries": ["projections"]

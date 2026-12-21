@@ -17,7 +17,8 @@
     "structure": "projections show --trust -p plane-map",
     "setup": "git config --local core.hooksPath .githooks",
     "performance": "bun tools/performance/report.mjs",
-    "deadcode": "knip"
+    "deadcode": "knip --include-entry-exports",
+    "test-map": "projections show --trust -p plane-tests"
   },
   "devDependencies": {
     "@types/bun": "1.3.14",

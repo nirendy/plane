@@ -71,6 +71,7 @@ function reconcile() {
   const ss = S.data.sessions || [];
   if (!ss.find((s) => s.id === S.sid)) S.sid = ss[0]?.id || null;
   const s = sess();
+  if (s && S.view === "auto") S.view = tree(s).large ? "now" : "map";
   if (s && !s.topics.find((t) => t.id === S.tid))
     S.tid =
       s.focus && s.topics.find((t) => t.id === s.focus)
@@ -172,7 +173,11 @@ function readHash() {
   S.tid = p.get("t");
   S.want = true;
   S.editing = false;
-  S.view = ["moves", "path"].includes(p.get("v")) ? p.get("v") : "map";
+  S.view = ["now", "map", "moves", "path"].includes(p.get("v"))
+    ? p.get("v")
+    : S.tid
+      ? "map"
+      : "auto";
   if (S.view === "path" && S.sid) routeEnds.set(S.sid, p.get("end") || S.tid);
   S.review = S.view === "moves" && p.get("review") === "1";
 }
@@ -180,6 +185,7 @@ function writeHash() {
   const p = new URLSearchParams();
   if (S.sid) p.set("s", S.sid);
   if (S.tid) p.set("t", S.tid);
+  if (S.view === "now" || S.view === "map") p.set("v", S.view);
   if (S.view === "moves") {
     p.set("v", "moves");
     if (S.review) p.set("review", "1");
@@ -388,7 +394,7 @@ function setView(v) {
   S.view = v;
   writeHash();
   render();
-  if (v === "path") $("#moves").scrollTop = 0;
+  if (v === "path" || v === "now") $("#moves").scrollTop = 0;
   if (v === "map" && S.tid) {
     const s = sess();
     if (s) {
@@ -567,29 +573,3 @@ readHash();
 render();
 load();
 connect();
-export {
-  setStruct,
-  keepDrafts,
-  KEEP,
-  act,
-  render,
-  toast,
-  cur,
-  sendCoverage,
-  sendRoute,
-  loadChanges,
-  sendAsk,
-  clearEditDrafts,
-  select,
-  writeHash,
-  reconcile,
-  editPatch,
-  copyText,
-  setView,
-  editGoal,
-  editCover,
-  loadHistory,
-  markSeen,
-  makeHandoff,
-  goPlan,
-};

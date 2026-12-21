@@ -93,7 +93,7 @@ function workstream(s) {
 function renderOverview() {
   const s = sess(),
     o = $("#overview");
-  if (!s) {
+  if (!s || S.view === "now") {
     o.innerHTML = "";
     return;
   }
