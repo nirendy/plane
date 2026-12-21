@@ -1,0 +1,21 @@
+{
+  "id": "plane-sequence",
+  "title": "Plane · Saved correction to agent acknowledgment",
+  "extractor": {
+    "command": ["bun", "tools/projections/sequence.ts"],
+    "sources": [
+      "tools/analysis/source.ts",
+      "tools/projections/graph.ts",
+      "tools/projections/sequence.ts"
+    ]
+  },
+  "renderer": { "bundle": ".github/projections/plane-sequence/renderer" },
+  "execution": {
+    "determinism": "pure",
+    "scope": [
+      "packages/application/src",
+      "packages/local/src",
+      "packages/agent-client/src"
+    ]
+  }
+}

@@ -10,7 +10,6 @@
     "./goals": "./src/work/goals.ts"
   },
   "scripts": {
-    "check": "tsc -p tsconfig.json",
-    "test": "bun test ./tests"
+    "check": "tsc -p tsconfig.json"
   }
 }

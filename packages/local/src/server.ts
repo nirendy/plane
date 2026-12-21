@@ -1,4 +1,7 @@
-import type { ActivityReader } from "@plane/application/ports";
+import type {
+  ActivityReader,
+  TranscriptReader,
+} from "@plane/application/ports";
 import {
   type State,
   type Transcript,
@@ -11,7 +14,11 @@ import { activity } from "./adapters/t3/activity";
 import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
-import { Conflict, workspace } from "@plane/application/workspace";
+import {
+  type ConversationPorts,
+  Conflict,
+  workspace,
+} from "@plane/application/workspace";
 import { t3Bridge } from "./adapters/t3/bridge";
 
 export type Assets = (
@@ -20,10 +27,10 @@ export type Assets = (
 export type LocalOptions = {
   port: number;
   db: Database;
-  bridge: Parameters<typeof workspace>[1];
+  bridge: ConversationPorts;
   readActivity: ActivityReader;
   assets?: Assets;
-  transcript?: Parameters<typeof workspace>[4];
+  transcript?: TranscriptReader;
 };
 export function serve({
   port,

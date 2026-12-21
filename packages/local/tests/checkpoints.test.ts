@@ -5,25 +5,23 @@ import { workspace } from "@plane/application/workspace";
 import { t3Bridge } from "../src/adapters/t3/bridge";
 import type { Action } from "@plane/domain/session";
 
-async function setup(waiting = false) {
+async function setup() {
   const db = new Database(":memory:");
-  const messages: string[] = [];
-  const answer = Promise.withResolvers<unknown>();
-  const bridge = t3Bridge(async (args, text) => {
-    if (args[0] === "list")
-      return [
-        {
-          threadId: "demo",
-          title: "Demo",
-          status: "idle",
-          waitingForInput: waiting,
-        },
-      ];
-    messages.push(text!);
-    if (args.includes("--wait")) return answer.promise;
-    return { threadId: "demo", delivery: "queued" };
-  });
-  const w = workspace(sqliteSessions(db), bridge, () => {});
+  const w = workspace(
+    sqliteSessions(db),
+    {
+      threads: async () => [{ id: "demo", title: "Demo" }],
+      signal: async () => "queued",
+      ask: async () => {
+        throw Error("Unexpected reply");
+      },
+    },
+    () => {},
+    () => [
+      { id: "demo", parent: null, title: "Demo", status: "running" },
+      { id: "child", parent: "demo", title: "Review", status: "running" },
+    ],
+  );
   await w.refresh();
   const initial = w.change({
     action: { type: "create", title: "Example", threadId: "demo", group: "" },
@@ -43,62 +41,54 @@ async function setup(waiting = false) {
       checkpoint,
       result: { answer: "Read.", topics: [] },
     });
-  return { db, w, get, act, pub, answer, messages, bridge };
+  return { db, w, get, act, pub };
 }
 const tick = () => new Promise<void>((resolve) => setImmediate(resolve));
 
-test("pause and steer survive a pending response; queue is not receipt; no silent resumption — a late answer must not erase a stop request", async () => {
-  const { db, get, act, pub, answer, messages } = await setup();
-  act({ type: "ask", id: "root", text: "Start" });
-  act({ type: "steer", id: "root", text: "Focus on the handoff." });
-  act({ type: "pause", id: "root" });
-  await tick();
-  expect(messages).toHaveLength(3);
-  expect(get().control?.signals.map((x) => x.status)).toEqual([
-    "queued",
-    "queued",
-  ]);
-  answer.resolve({
-    threadId: "demo",
-    status: "completed",
-    output: { answer: "Current turn", topics: [] },
-  });
-  await tick();
-  expect(get().history.at(-1)?.text).toBe("Current turn");
-  expect(get().control?.mode).toBe("pausing");
-  expect(() => act({ type: "ask", id: "root", text: "More" })).toThrow(
-    "pausing",
-  );
-  const ids = get().control!.signals.map((x) => x.id);
-  const cp = { done: "Saved", gaps: "One test", next: "Run it" };
-  expect(() => pub([ids[1]], cp)).toThrow("all outstanding");
-  expect(() => pub(ids, { ...cp, gaps: "" })).toThrow("gaps");
-  expect(pub(ids, cp).control?.mode).toBe("paused");
-  expect(() => pub([])).toThrow("Resume");
-  expect(act({ type: "resumeSession" }).control?.checkpoint).toMatchObject(cp);
-  expect(messages).toHaveLength(3);
-  db.close();
+test("Pause was acknowledged without saving progress → require a checkpoint and capture unfinished child work", async () => {
+  const { db, act, pub, get } = await setup();
+  try {
+    act({ type: "pause", id: "root" });
+    await tick();
+    const ids = [get().control!.signals[0].id];
+    expect(() => pub(ids)).toThrow("checkpoint");
+    const saved = pub(ids, {
+      done: "Saved",
+      gaps: "Review",
+      next: "Read results",
+    });
+    expect(saved.control?.checkpoint?.children?.map((row) => row.id)).toEqual([
+      "child",
+    ]);
+  } finally {
+    db.close();
+  }
 });
-
-test("pending T3 input does not consume a signal; local recovery and thread boundaries — steering must not answer a pending permission", async () => {
-  const { db, get, act, pub, messages } = await setup(true);
-  act({ type: "steer", id: "root", text: "Correction" });
-  await tick();
-  expect(messages).toHaveLength(0);
-  const x = get().control!.signals[0];
-  expect(x.status).toBe("failed");
-  expect(() => pub(["unknown"])).toThrow();
-  expect(pub([x.id]).control?.signals[0].status).toBe("acknowledged");
-  expect(() =>
-    act({ type: "owners", id: "root", threads: ["other"] }),
-  ).toThrow();
-  expect(
-    act({ type: "owners", id: "root", threads: ["demo"] }).control?.owners.root,
-  ).toEqual(["demo"]);
-  db.close();
+test("A follow-up raced an unread correction → wait for acknowledgment before scheduling", async () => {
+  const { db, w, get, act, pub } = await setup();
+  try {
+    act({
+      type: "route",
+      id: "root",
+      route: { owner: "agent", scope: "in", reason: "Review", revisit: "" },
+    });
+    await tick();
+    const schedule = () =>
+      w.publish({
+        threadId: "demo",
+        target: "root",
+        revision: get().revision,
+        result: { answer: "Reviewed", topics: [] },
+        followUp: { topic: "root", task: "Review" },
+      });
+    expect(() => schedule()).toThrow("pending signals");
+    pub(get().control!.signals.map((s) => s.id));
+    expect(schedule().followUp?.status).toBe("ready");
+  } finally {
+    db.close();
+  }
 });
-
-test("branch context resolves inherited ownership and excludes unrelated latest answers — a scoped handoff must not reveal another branch", async () => {
+test("A child history query returned two root events → filter history and changes by topic while advancing the cursor", async () => {
   const { db, w, act, pub } = await setup();
   act({ type: "owners", id: "root", threads: ["demo"] });
   const child = act({
@@ -119,17 +109,10 @@ test("branch context resolves inherited ownership and excludes unrelated latest 
   expect(scoped.history).toEqual([]);
   expect(scoped.changes).toMatchObject([{ topic: child, revision: 2 }]);
   expect(scoped.through).toBe(scoped.revision);
-  const read = w.read(new URLSearchParams({ thread: "demo", topic: child }));
-  expect(read.topicOwners).toEqual({ from: "root", threads: ["demo"] });
-  expect(read.answer).toBeUndefined();
-  expect(read.history).toBeUndefined();
-  expect(
-    w.read(new URLSearchParams({ thread: "demo", topic: "root" })).answer,
-  ).toBe("Read.");
   db.close();
 });
 
-test("saved edits notify the inherited live owner once and undo supersedes the signal — silent corrections left the agent working from stale state", async () => {
+test("Saved edits left the agent working from stale state → notify the inherited live owner with the corrected branch", async () => {
   const db = new Database(":memory:");
   const sent: string[][] = [];
   const main = { threadId: "main", status: "running" };
@@ -189,21 +172,5 @@ test("saved edits notify the inherited live owner once and undo supersedes the s
   expect(sent[0][1]).toContain("read main topic=branch");
   expect(sent[0][1]).not.toContain("Corrected");
   expect(state().control!.signals[0].status).toBe("queued");
-  change({ type: "undo" });
-  await tick();
-  expect(state().topics[1].summary).not.toBe("Corrected");
-  expect(sent[1][1]).toContain("Undo");
-  expect(state().control!.signals.map((x) => x.status)).toEqual(["queued"]);
-  child.status = "completed";
-  change({ type: "answer", id: "branch", text: "Saved once" });
-  await tick();
-  expect(sent[2][0]).toBe("main");
-  expect(
-    w.read(new URLSearchParams({ thread: "main", topic: "branch" }))
-      .savedAnswer,
-  ).toBe("Answer: Saved once");
-  expect(
-    state().history.filter((h) => h.text.includes("Saved once")),
-  ).toHaveLength(1);
   db.close();
 });

@@ -5,13 +5,5 @@
     "typescript/no-misused-promises": "error",
     "typescript/await-thenable": "error",
     "typescript/no-explicit-any": "error"
-  },
-  "overrides": [
-    {
-      "files": ["packages/local/tests/t3.test.ts"],
-      "rules": {
-        "typescript/await-thenable": "off"
-      }
-    }
-  ]
+  }
 }

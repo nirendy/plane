@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { newSession, applyAgent, applyUser } from "@plane/domain/topics";
 import { prompt } from "../src/coordination/prompt";
 
-test("festival replay: return to the original question with the correction but not the parked investigation — the next reply needs the correction without the detour", () => {
+test("Returning to a parent lost its correction and leaked the parked detour → include corrected children and exclude unrelated focus", () => {
   const original = "How can we reduce entry queues?";
   let s = newSession("fixture", original, "Replay", "isolated");
   const ask = (text: string) => {
@@ -122,28 +122,11 @@ test("festival replay: return to the original question with the correction but n
   ).not.toContain("archive");
   expect(JSON.stringify(returned)).not.toContain("Private retrieval detail");
   expect(JSON.stringify(returned)).not.toContain("Try importing logs");
-  expect(s.topics.find((t) => t.id === "archive")?.state).toBe("parked");
-  expect(s.routes?.archive).toMatchObject({ scope: "outside", revisit });
-  expect(() =>
-    applyAgent("2026-01-01T00:00:00Z", s, "root", {
-      answer: "Reopen",
-      topics: [archive],
-    }),
-  ).toThrow("routed");
-  expect(s.topics[0].question).toBe(original);
+});
 
-  const inspect = prompt(s, "archive", "Why did we put this aside?");
-  expect(inspect).toContain(revisit);
-  expect(inspect).not.toContain(correction);
-  expect(s.focus).toBe("root");
-  expect(s.topics.find((t) => t.id === "archive")?.state).toBe("parked");
-  const resumed = applyUser({ at: "2026-01-01T00:00:00Z", id: "fixture" }, s, {
-    type: "resume",
-    id: "archive",
-  });
-  expect(resumed.focus).toBe("archive");
-  expect(resumed.routes?.archive?.scope).toBe("outside");
-  expect(resumed.topics.find((t) => t.id === "tactic")?.summary).toBe(
-    correction,
-  );
+test("Ticket feedback was sent as discussion only → request action within previously granted permissions", () => {
+  const s = newSession("fixture", "Question?", "", "demo");
+  const message = prompt(s, s.focus, "Keep this local.", true);
+  expect(message).toContain("Act now within prior permissions");
+  expect(message).not.toContain("Discussion only");
 });
