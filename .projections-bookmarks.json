@@ -1,0 +1,13 @@
+{
+  "format": "projections.bookmarks",
+  "version": 0,
+  "bookmarks": [
+    {
+      "id": "source-structure",
+      "title": "Plane \u00b7 Source tooling and focused regressions",
+      "projectionId": "plane-map",
+      "before": "0618ea34f0f5cd4cb91be2498faab57871363fa7",
+      "after": "3269f9a3cbd81057b84ae9f9091e7b7d61374d61"
+    }
+  ]
+}
