@@ -1,3 +1,4 @@
+import { citeTurn, pageTurns } from "./turns.js";
 import { sess, S, $, draft, hkey, isOpen } from "./shared.js";
 import { tree, ancestors } from "./navigation.js";
 import { fkey, folded, reveal, scrollToNode } from "./map.js";
@@ -89,7 +90,7 @@ export function bindCommands({
         break;
       }
       case "outline": {
-        for (const k of [...S.fold.keys()])
+        for (const k of S.fold.keys())
           if (k.startsWith(S.sid + ":")) S.fold.delete(k);
         const tr = tree(s);
         if (S.tid) reveal(S.tid, tr, false);
@@ -480,6 +481,13 @@ export function bindCommands({
         if (t) sendRoute(t, { [b.dataset.f]: v });
         break;
       }
+      case "turns-older":
+      case "turns-live":
+        pageTurns(b.dataset.act === "turns-older", renderAgent);
+        break;
+      case "cite-turn":
+        citeTurn(s, id, v, act);
+        break;
       case "drawer":
         if (b.closest("#overview")) {
           b.closest("details").open = false;

@@ -16,6 +16,7 @@ function structure() {
     if (
       !/^(src|tools|tests|fixtures|\.github|\.githooks)\//.test(path) &&
       ![
+        "knip.json",
         "package.json",
         "tsconfig.json",
         ".editorconfig",

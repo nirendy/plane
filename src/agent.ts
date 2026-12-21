@@ -14,7 +14,7 @@ if (command === "resume" || command === "finish") {
     process.exit(command === "resume" ? 0 : 1);
   }
   if (command === "resume") {
-    const { threadId: thread, ...brief } = job;
+    const { threadId: _thread, ...brief } = job;
     console.log(JSON.stringify(brief));
     console.log(
       `Existing permissions only. Recheck resume at safe points. Report in Plane, not chat: plane-agent finish ${token} via stdin {revision,answer,status,next${job.review ? ",workReview:[{topic,state:verified|waiting|blocked,reason}] for each review ID, or followUp:{topic,task} if work remains" : ""}}.`,

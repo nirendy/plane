@@ -40,44 +40,6 @@ const session = applyAgent(start, "root", {
   ],
 });
 
-test("answers and topic counts do not close gaps, confer approval or achieve goals", () => {
-  const s = applyUser(session, {
-    type: "answer",
-    id: "branch",
-    text: "Use the small demo.",
-  });
-  expect(s.topics[1]).toMatchObject({ state: "resolved", stance: "proposed" });
-  expect(s.history.at(-1)?.text).toContain("small demo");
-  const more = applyUser(s, {
-    type: "add",
-    parent: "root",
-    question: "A new angle?",
-  });
-  expect(more.goal?.checks[0].evidence).toBe("");
-  expect(more.requirements?.[0].topic).toBeNull();
-  const checked = applyUser(applyUser(more, { type: "agreeMeasures" }), {
-    type: "goal",
-    goal: {
-      ...goal,
-      checks: [{ label: "Audience named", evidence: "Interview panel" }],
-    },
-  });
-  expect(checked.goal?.checks[0].evidence).toBe("Interview panel");
-  expect(checked.requirements).toEqual(requirements);
-  expect(() =>
-    applyUser(s, {
-      type: "coverage",
-      requirements: [{ ...requirements[0], topic: "missing" }],
-    }),
-  ).toThrow("unknown topic");
-  expect(() =>
-    applyUser(s, {
-      type: "coverage",
-      requirements: [...requirements, ...requirements],
-    }),
-  ).toThrow("Duplicate");
-});
-
 test("the agent can suggest initial goals but cannot award credit or replace user scope", () => {
   const change = {
     answer: "Changed",

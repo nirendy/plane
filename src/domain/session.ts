@@ -35,8 +35,8 @@ export type FlowAction =
   | { type: "later"; id: string; revisit: string }
   | { type: "resume"; id: string }
   | { type: "answer"; id: string; text: string };
-export type Involvement = "hands-on" | "checkpoints" | "blockers";
-export type RequestCard = {
+type Involvement = "hands-on" | "checkpoints" | "blockers";
+type RequestCard = {
   independentTopics?: string[];
   timing?: "preference" | "checkpoint" | "blocker";
   question: string;
@@ -45,14 +45,14 @@ export type RequestCard = {
   effort?: boolean;
 };
 export type DecisionCard = { nextTicket: string; request: RequestCard };
-export type Brief = {
+type Brief = {
   request?: RequestCard;
   nextTicket?: string;
   phase: string;
   status: string;
   next: string;
 };
-export type Decision = {
+type Decision = {
   id: string;
   options: { label: string; tradeoff: string }[];
   recommended: number;

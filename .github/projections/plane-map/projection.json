@@ -19,6 +19,7 @@
       "fixtures",
       ".github",
       ".githooks",
+      "knip.json",
       "package.json",
       "tsconfig.json",
       ".editorconfig",

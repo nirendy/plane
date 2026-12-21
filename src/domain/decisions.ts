@@ -61,7 +61,7 @@ export function reconcileInbox(s: Session, previous?: Session) {
   }
   if (!pending.length && !incoming) return;
   cards.sort((a, b) => rank(a) - rank(b));
-  const { request, nextTicket, ...status } = s.brief;
+  const { request: _request, nextTicket: _nextTicket, ...status } = s.brief;
   s.brief = { ...status, ...cards.shift() };
   s.decisionQueue = cards;
 }

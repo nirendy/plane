@@ -148,11 +148,15 @@ export function context(s: Session, params: URLSearchParams) {
     result.route = s.routes?.[t.id];
   }
   if (params.get("history") === "1") {
-    const end = Number(params.get("before") ?? s.history.length);
-    if (!Number.isSafeInteger(end) || end < 0 || end > s.history.length)
+    const topic = params.get("topic");
+    const history = topic
+      ? s.history.filter((row) => row.topic === topic)
+      : s.history;
+    const end = Number(params.get("before") ?? history.length);
+    if (!Number.isSafeInteger(end) || end < 0 || end > history.length)
       throw Error("Invalid history cursor");
     const start = Math.max(0, end - 20);
-    result.history = s.history.slice(start, end);
+    result.history = history.slice(start, end);
     result.before = start || null;
   }
   return result;

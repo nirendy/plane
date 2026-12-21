@@ -99,8 +99,7 @@ const OWNERS = [
   ["agent", "Agent"],
   ["none", "Nobody"],
 ];
-const SCOPE_LABEL = Object.fromEntries(SCOPES),
-  OWNER_LABEL = { user: "You", agent: "Agent", none: "No owner" };
+const SCOPE_LABEL = Object.fromEntries(SCOPES);
 const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
 const SHUT = new Set(["later", "outside", "answered"]);
 const isOpen = (s) => ctl(s).mode === "open";

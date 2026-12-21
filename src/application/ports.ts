@@ -4,7 +4,10 @@ export interface SessionStore {
   latest(id: string): Session | undefined;
   write(session: Session, undo?: Session): void;
   undo(id: string): Session | undefined;
-  changes(id: string, since: number): { revision: number }[];
+  changes(
+    id: string,
+    since: number,
+  ): { revision: number; topic: string; topics: string[] }[];
 }
 export interface ThreadGateway {
   threads(): Promise<{ id: string; title: string }[]>;

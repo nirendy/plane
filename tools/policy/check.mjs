@@ -7,7 +7,7 @@ const files = git("ls-files", "-z").split("\0").filter(Boolean);
 const read = (path) =>
   staged ? git("show", ":" + path) : readFileSync(path, "utf8");
 const allowed = [
-  /^(package\.json|tsconfig\.json|bun\.lock|\.editorconfig|\.gitignore|\.projections-bookmarks\.json|\.githooks\/pre-commit)$/,
+  /^(knip\.json|package\.json|tsconfig\.json|bun\.lock|\.editorconfig|\.gitignore|\.projections-bookmarks\.json|\.githooks\/pre-commit)$/,
   /^\.github\/workflows\/[\w-]+\.ya?ml$/,
   /^\.github\/projections\/[\w-]+\/(projection\.json|rules(\.test)?\.yaml)$/,
   /^src\/(domain|application|adapters)(\/[\w-]+)+\.ts$/,

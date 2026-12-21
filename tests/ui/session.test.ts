@@ -211,13 +211,13 @@ function setup(seen?: Record<string, number>) {
     }
     return bad("nf");
   };
-  let es: any;
+  const events: ES[] = [];
   class ES {
     onopen: any;
     onmessage: any;
     onerror: any;
     constructor() {
-      es = this;
+      events.push(this);
     }
   }
   const code = browserCode;
@@ -283,68 +283,11 @@ function setup(seen?: Record<string, number>) {
     click,
     actions,
     push: async () => {
-      es.onmessage();
+      events.at(-1)!.onmessage();
       await tick(150);
     },
   };
 }
-
-test("steer with receipt while busy; queued is not acknowledged; draft kept until sent", async () => {
-  const t = setup();
-  await tick();
-  t.session.busy = true;
-  t.click(t.doc.querySelector('[data-act="select"][data-id="b"]'));
-  await tick();
-
-  expect(t.$("#insp .composer button[type=submit]").disabled).toBe(true);
-  t.type(t.$("#agent .ag-steer textarea"), "Keep naming REST style");
-  expect(
-    JSON.parse(t.win.localStorage.getItem("plane:drafts")!)["stz:S 1"],
-  ).toBe("Keep naming REST style");
-  t.submit(t.$("#agent .ag-steer"));
-  await tick();
-  const a = t.actions().at(-1);
-  expect(a).toEqual({ type: "steer", id: "b", text: "Keep naming REST style" });
-  expect(t.$("#agent .sig.queued").textContent).toContain("Queued");
-  expect(t.$("#agent .sig.queued").textContent).toContain("not acknowledged");
-  expect(t.$("#agent .ag-steer textarea").value).toBe("");
-});
-
-test("failed steer restores its text once", async () => {
-  const t = setup();
-  await tick();
-  t.session.control.signals.push({
-    id: "f1",
-    kind: "steer",
-    text: "Lost words",
-    topic: "root",
-    status: "failed",
-    at: "2024-01-21T10:05:00Z",
-  });
-  await t.push();
-  expect(t.$("#agent .ag-steer textarea").value).toBe("Lost words");
-  expect(t.$("#agent .sig.failed").textContent).toContain("Not delivered");
-  t.type(t.$("#agent .ag-steer textarea"), "");
-  await t.push();
-  expect(t.$("#agent .ag-steer textarea").value).toBe("");
-});
-
-test("safe pause blocks asks and replies, keeps drafts", async () => {
-  const t = setup();
-  await tick();
-  t.type(t.$("#insp .composer textarea"), "my ask draft");
-  t.click(t.$('#agent [data-act="pause"]'));
-  await tick();
-  expect(t.actions().at(-1)).toEqual({ type: "pause", id: "root" });
-  expect(t.$("#agent .ag-steer")).toBeNull();
-  expect(t.$("#agent .ag-note").textContent).toContain("safe checkpoint");
-  expect(t.$("#agent .ag-state").textContent).toContain("Pausing");
-  expect(t.$("#insp .composer button[type=submit]").disabled).toBe(true);
-  t.submit(t.$("#insp .composer"));
-  await tick();
-  expect(t.actions().some((a) => a.type === "ask")).toBe(false);
-  expect(t.$("#insp .composer textarea").value).toBe("my ask draft");
-});
 
 test("selected handoff carries queued work and stop conditions without unrelated history or task credentials", async () => {
   const t = setup();

@@ -237,7 +237,6 @@ export {
   cover,
   BUCKETS,
   answered,
-  bucketOf,
   moves,
   layoutOrderAll,
   ctl,

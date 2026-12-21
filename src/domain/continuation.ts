@@ -28,10 +28,7 @@ export function eligible(s: Session, topic: string) {
   );
 }
 
-export function prepare(
-  s: Session,
-  job: Pick<FollowUp, "topic" | "task">,
-): FollowUp {
+function prepare(s: Session, job: Pick<FollowUp, "topic" | "task">): FollowUp {
   if (
     !job ||
     typeof job.task !== "string" ||

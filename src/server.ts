@@ -1,3 +1,4 @@
+import { readTurns } from "./adapters/t3/turns";
 import { sqliteSessions } from "./adapters/sqlite";
 import { activity } from "./adapters/t3/activity";
 import { Database } from "bun:sqlite";
@@ -13,8 +14,9 @@ export function serve(
   readActivity = activity,
 ) {
   const clients = new Set<ReadableStreamDefaultController<string>>();
+  const repository = sqliteSessions(db);
   const app = workspace(
-    sqliteSessions(db),
+    repository,
     bridge,
     () => {
       for (const c of clients) c.enqueue("data: refresh\n\n");
@@ -82,6 +84,18 @@ export function serve(
           : failure("No linked map for this thread.", 404);
       }
       const params = new URL(req.url).searchParams;
+      if (path === "/api/turns") {
+        const session = repository.latest(params.get("session") ?? "");
+        if (!session?.threadId) return failure("Choose a linked session.", 404);
+        try {
+          return Response.json(
+            readTurns(session.threadId, params.get("before")),
+            { headers },
+          );
+        } catch {
+          return failure("Thread history unavailable.", 503);
+        }
+      }
       if (path === "/api/context") {
         try {
           return Response.json(app.read(params), { headers });

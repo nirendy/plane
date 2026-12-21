@@ -1,3 +1,4 @@
+import { renderTurns } from "./turns.js";
 import {
   S,
   getContext,
@@ -70,8 +71,7 @@ function renderAgent() {
   wantAnswer(s);
   const c = ctl(s),
     tr = s.topics.length ? tree(s) : null,
-    ans = lastAnswer(s),
-    open = c.mode === "open";
+    ans = lastAnswer(s);
   const t = tr && (tr.by.get(S.tid) || tr.root),
     k = "stz:" + s.id,
     txt = draft(k);
@@ -128,7 +128,7 @@ function renderAgent() {
     : "";
   const tab = (v, label) =>
     `<button class="btn ghost sm${S.drawer === v ? " on" : ""}" data-act="drawer" data-v="${v}" aria-expanded="${S.drawer === v}">${label}</button>`;
-  let drawer = "";
+  let drawer = renderTurns(s, renderAgent);
   if (S.drawer === "history") {
     const list = mergedHistory(s);
     drawer = `<div class="ag-drawer"><div class="gp-head"><b>History</b><span class="hint">Recent entries first. Older entries load 20 at a time.</span></div>${list.length ? histList(s, list, tr) : '<p class="hint">Nothing yet.</p>'}${moreHistory(s)}</div>`;
@@ -177,7 +177,7 @@ function renderAgent() {
     ${s.interruptedWork?.length ? `<details class="ag-older"><summary>${s.interruptedWork.length} set aside · not scheduled</summary><ol>${s.interruptedWork.map((j) => `<li>${esc(j.task)}</li>`).join("")}</ol></details>` : ""}
     ${s.workReview?.length ? `<details class="ag-older"><summary>Last work review · ${s.workReview.filter((x) => x.state === "verified").length} verified · ${s.workReview.filter((x) => x.state !== "verified").length} waiting or blocked</summary>${s.workReview.map((x) => `<p><button class="lnk" data-act="select" data-id="${esc(x.topic)}">${esc(tr.by.get(x.topic)?.question || x.topic)}</button> · ${esc(x.state)} — ${esc(x.reason)}</p>`).join("")}</details>` : ""}
     ${control}${sigHtml}
-    <div class="ag-tabs">${tab("history", "History")}${tab("changes", fresh > 0 ? `Changes <b class="badge">${fresh}</b>` : "Changes")}<button class="btn ghost sm${S.drawer === "handoff" ? " on" : ""}" data-act="handoff" title="Copy a compact handoff with the revision and the agent read command">Copy handoff</button></div>
+    <div class="ag-tabs">${tab("history", "History")}${tab("turns", "T3 turns")}${tab("changes", fresh > 0 ? `Changes <b class="badge">${fresh}</b>` : "Changes")}<button class="btn ghost sm${S.drawer === "handoff" ? " on" : ""}" data-act="handoff" title="Copy a compact handoff with the revision and the agent read command">Copy handoff</button></div>
     ${drawer}`;
   const d = box.querySelector(".ag-drawer");
   if (d) d.scrollTop = keep;

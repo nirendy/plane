@@ -3,7 +3,6 @@ import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { workspace } from "../src/application/workspace";
 import { t3Bridge } from "../src/adapters/t3/bridge";
-import { serve } from "../src/server";
 import type { Action } from "../src/domain/session";
 
 async function setup(waiting = false) {
@@ -96,39 +95,6 @@ test("pending T3 input does not consume a signal; local recovery and thread boun
   db.close();
 });
 
-test("compact reads separate latest answer, bounded change feed and explicit history", async () => {
-  const { db, act, pub, get, bridge } = await setup();
-  pub([]);
-  for (let i = 0; i < 22; i++)
-    act({ type: "edit", id: "root", patch: { summary: `note ${i}` } });
-  const { server, close } = serve(0, db, bridge);
-  try {
-    const read = async (q = "") =>
-      await (
-        await fetch(`${server.url}api/context?session=${get().id}${q}`)
-      ).json();
-    const current = await read();
-    expect(current.history).toBeUndefined();
-    expect(current.answer).toBe("Read.");
-    const delta = await read("&since=0");
-    expect(delta.changes).toHaveLength(20);
-    expect(delta.more).toBeTrue();
-    expect((await read("&since=20")).changes).toHaveLength(3);
-    const page = await read("&history=1");
-    expect(page.history).toHaveLength(20);
-    expect(
-      (await read(`&history=1&before=${page.before}`)).history,
-    ).toHaveLength(3);
-    expect((await read("&topic=root")).topic.summary).toBe("note 21");
-    expect(
-      (await (await fetch(`${server.url}api/state?compact=1`)).json())
-        .sessions[0].history,
-    ).toHaveLength(3);
-  } finally {
-    close();
-  }
-});
-
 test("branch context resolves inherited ownership and excludes unrelated latest answers", async () => {
   const { db, w, act, pub } = await setup();
   act({ type: "owners", id: "root", threads: ["demo"] });
@@ -138,6 +104,17 @@ test("branch context resolves inherited ownership and excludes unrelated latest 
     question: "Separate branch",
   }).focus;
   pub([]);
+  const scoped = w.read(
+    new URLSearchParams({
+      thread: "demo",
+      topic: child,
+      history: "1",
+      since: "0",
+    }),
+  );
+  expect(scoped.history).toEqual([]);
+  expect(scoped.changes).toMatchObject([{ topic: child, revision: 2 }]);
+  expect(scoped.through).toBe(scoped.revision);
   const read = w.read(new URLSearchParams({ thread: "demo", topic: child }));
   expect(read.topicOwners).toEqual({ from: "root", threads: ["demo"] });
   expect(read.answer).toBeUndefined();

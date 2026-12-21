@@ -3,10 +3,9 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 
-export function activity(
-  ids: string[],
-  path = `${process.env.T3CODE_HOME || homedir() + "/.t3"}/userdata/statev2.sqlite`,
-) {
+export const statePath = () =>
+  `${process.env.T3CODE_HOME || homedir() + "/.t3"}/userdata/statev2.sqlite`;
+export function activity(ids: string[], path = statePath()) {
   if (!ids.length || !existsSync(path)) return null;
   let db: Database | undefined;
   try {
