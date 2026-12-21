@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Plane</title>
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body>
+    <aside id="side" aria-label="Sessions"></aside>
+    <main id="main">
+      <header id="head"></header>
+      <section
+        id="agent"
+        aria-label="Agent: latest answer, steer and pause"
+        hidden
+      ></section>
+      <section id="lost" aria-label="Catch me up" hidden></section>
+      <section
+        id="goalpane"
+        aria-label="Goal, milestone checks and coverage"
+        hidden
+      ></section>
+      <div id="overview"></div>
+      <div id="map" tabindex="-1" aria-label="Question map">
+        <div id="canvas"><svg id="edges" aria-hidden="true"></svg></div>
+      </div>
+      <div id="moves" aria-label="Next moves" hidden></div>
+      <p id="empty" hidden></p>
+    </main>
+    <section id="insp" aria-label="Selected topic"></section>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <div id="help" hidden></div>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

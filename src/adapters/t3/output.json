@@ -1,0 +1,247 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["answer", "topics"],
+  "properties": {
+    "answer": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 6000
+    },
+    "topics": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "parent",
+          "question",
+          "summary",
+          "kind",
+          "state",
+          "stance",
+          "next",
+          "source",
+          "importance"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 56
+          },
+          "parent": {
+            "type": ["string", "null"]
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 900
+          },
+          "kind": {
+            "enum": ["question", "idea", "term", "action"]
+          },
+          "state": {
+            "enum": ["open", "parked", "resolved"]
+          },
+          "stance": {
+            "enum": ["proposed"]
+          },
+          "next": {
+            "type": "string",
+            "maxLength": 350
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 350
+          },
+          "importance": {
+            "enum": ["normal", "high", "low"]
+          }
+        }
+      }
+    },
+    "routes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 600
+          },
+          "scope": {
+            "enum": ["in", "unclear", "outside"]
+          },
+          "owner": {
+            "enum": ["user", "agent", "none"]
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 600
+          },
+          "revisit": {
+            "type": "string",
+            "maxLength": 600
+          }
+        },
+        "required": ["id", "scope", "owner", "reason", "revisit"],
+        "additionalProperties": false
+      },
+      "maxItems": 32
+    },
+    "goal": {
+      "type": "object",
+      "properties": {
+        "destination": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "boundary": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string",
+                "maxLength": 600
+              },
+              "evidence": {
+                "const": ""
+              }
+            },
+            "required": ["label", "evidence"],
+            "additionalProperties": false
+          },
+          "maxItems": 32
+        }
+      },
+      "required": ["destination", "boundary", "checks"],
+      "additionalProperties": false
+    },
+    "requirements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 600
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 600
+          },
+          "topic": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["label", "source", "topic"],
+        "additionalProperties": false
+      },
+      "maxItems": 32
+    },
+    "brief": {
+      "type": "object",
+      "properties": {
+        "phase": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "status": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "next": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "nextTicket": {
+          "type": "string",
+          "maxLength": 56
+        },
+        "request": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "question": {
+              "type": "string",
+              "maxLength": 240
+            },
+            "why": {
+              "type": "string",
+              "maxLength": 180
+            },
+            "together": {
+              "type": "array",
+              "maxItems": 3,
+              "items": {
+                "type": "string",
+                "maxLength": 56
+              }
+            },
+            "effort": {
+              "type": "boolean"
+            },
+            "timing": {
+              "enum": ["preference", "checkpoint", "blocker"]
+            }
+          },
+          "required": ["question", "why", "together"]
+        }
+      },
+      "required": ["phase", "status", "next"],
+      "additionalProperties": false
+    },
+    "decisions": {
+      "type": "array",
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 180
+          },
+          "options": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 3,
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "maxLength": 180
+                },
+                "tradeoff": {
+                  "type": "string",
+                  "maxLength": 180
+                }
+              },
+              "required": ["label", "tradeoff"],
+              "additionalProperties": false
+            }
+          },
+          "recommended": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2
+          }
+        },
+        "required": ["id", "options", "recommended"],
+        "additionalProperties": false
+      }
+    }
+  }
+}

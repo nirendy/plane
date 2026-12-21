@@ -1,0 +1,53 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "status": {
+      "type": "string",
+      "maxLength": 180
+    },
+    "next": {
+      "type": "string",
+      "maxLength": 180
+    },
+    "nextTicket": {
+      "type": "string",
+      "maxLength": 56
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "question": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "why": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "together": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "string",
+            "maxLength": 56
+          }
+        },
+        "effort": {
+          "type": "boolean"
+        },
+        "timing": {
+          "enum": ["preference", "checkpoint", "blocker"]
+        }
+      },
+      "required": ["question", "why", "together"]
+    },
+    "answer": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    }
+  },
+  "required": ["answer", "status", "next"]
+}
