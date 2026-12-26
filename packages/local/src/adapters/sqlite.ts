@@ -50,7 +50,14 @@ export function sqliteSessions(db: Database): SessionStore {
     db.run("INSERT INTO changes VALUES(?,?,?)", [
       s.id,
       s.revision,
-      JSON.stringify({ ...event, revision: s.revision, topics: changed }),
+      JSON.stringify({
+        ...event,
+        revision: s.revision,
+        topics: changed,
+        ...(!prev || prev.focus !== s.focus || prev.threadId !== s.threadId
+          ? { focusChange: { at: Date.now(), topic: s.focus } }
+          : {}),
+      }),
     ]);
     save.run(
       s.id,
@@ -78,4 +85,14 @@ export function sqliteSessions(db: Database): SessionStore {
         .map(([x]) => JSON.parse(String(x)));
     },
   };
+}
+
+export function focusHistory(db: Database, id: string) {
+  return db
+    .query(
+      `SELECT revision, json_extract(event,'$.focusChange.at') AS at,
+    json_extract(event,'$.focusChange.topic') AS topic FROM changes
+    WHERE session=? AND json_type(event,'$.focusChange')='object' ORDER BY revision`,
+    )
+    .all(id) as { revision: number; at: number; topic: string }[];
 }
