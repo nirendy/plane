@@ -32,11 +32,11 @@ export function returned(s: Session, work: Handoff[]) {
 }
 
 export function unstarted(heard: Heard | null): Gap[] {
-  return heard && heard.count > 1
+  return heard
     ? [
         {
           key: "start",
-          line: 'This conversation has no path yet. Start it: plane open "the main question the user came with". If it belongs to a project, add --project "Name / part". If the current topic is different, open it too.',
+          line: "This conversation has no path yet.",
         },
       ]
     : [];
@@ -52,17 +52,17 @@ export function gaps(s: Session, heard: Heard | null, work: Handoff[]): Gap[] {
       ? [
           {
             key: `turn:${heard.id}`,
-            line: `Nothing was marked since the user's last message. The path still says "${now.question}" (${now.id}). Changed topic? Mark it. Does your last reply leave something for the user to do or decide? plane handoff ID user "what". Otherwise, same topic? plane stay`,
+            line: `Nothing was marked since the user's last message. The path still says "${now.question}" (${now.id}).`,
           },
         ]
       : []),
     ...returned(s, work).map((w) => ({
       key: `back:${w.topic}:${w.id}:${w.ended}`,
-      line: `${w.topic}: "${w.title}" finished. Used it? plane close ${w.topic} "what you took from it". Not needed or not yet? Close or park it and say why.`,
+      line: `${w.topic}: the helper "${w.title}" finished. Close it if the agent used the result.`,
     })),
     ...unowned(s).map((t) => ({
       key: `owner:${t.id}`,
-      line: `${t.id}: "${t.question}" is open and has no owner. Return to it, hand it off, park it or close it.`,
+      line: `${t.id}: "${t.question}" is open and has no owner. Return to it if it is current. Otherwise park, close or hand it off.`,
     })),
   ];
 }

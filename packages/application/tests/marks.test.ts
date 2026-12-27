@@ -30,27 +30,37 @@ function setup() {
     () => at(minute),
   );
   const asked = new Set<string>();
-  const sent: string[] = [];
+  const prompts: string[] = [];
+  const reply = (type: string, change: object = {}) => ({
+    do: type,
+    id: null,
+    text: null,
+    under: null,
+    detour: false,
+    ...change,
+  });
   return {
     run,
     at,
-    sent,
+    prompts,
     path,
+    reply,
     time: (m: number) => (minute = m),
     get: () => saved[0],
     save: (m: Parameters<typeof path.save>[1]) => path.save("main", m),
-    check: (deliver = true) =>
+    check: (...answer: object[]) =>
       path.check(
         ["main"],
         {
           asked: (_, key) => asked.has(key),
           add: (_, keys) => keys.forEach((k) => asked.add(k)),
-          drop: (_, keys) => keys.forEach((k) => asked.delete(k)),
         },
-        async (_, text) => {
-          if (deliver) sent.push(text);
-          return deliver;
+        () => [{ who: "user", text: "What about the garden?" }],
+        (prompt) => {
+          prompts.push(prompt);
+          return Promise.resolve({ marks: answer });
         },
+        () => Promise.resolve(["Garden / Plants: what grows where"]),
       ),
   };
 }
@@ -97,22 +107,26 @@ test("The agent settled a decision before the user replied → wait for a later 
   expect(close().focus).toBe("root");
 });
 
-test("A turn ended with no mark or used an unread result → ask once, and never about an automatic turn", async () => {
-  const { save, run, time, at, sent, check } = setup();
+test("Each check added a message and a turn to the conversation → read an unmarked turn once, outside it", async () => {
+  const { save, run, time, at, prompts, check, get, reply } = setup();
   run("main");
   save({ type: "open", question: "Main" });
   run("main", { heard: { id: "two", at: at(2), count: 2 }, end: at(3) });
   time(4);
-  await check(false);
-  expect(sent).toEqual([]);
+  const problems = await check(
+    reply("open", { id: "tools", text: "Which hose?", detour: true }),
+    reply("handoff", { id: "tools", text: "Pick one." }),
+    reply("close", { id: "missing", text: "Done" }),
+  );
+  expect(problems).toHaveLength(1);
+  expect(problems[0]).toContain("Unknown topic: missing");
+  expect(prompts[0]).toContain("What about the garden?");
+  expect(get()).toMatchObject({
+    focus: "which-hose",
+    routes: { "which-hose": { scope: "outside", owner: "user" } },
+  });
   await check();
-  await check();
-  expect(sent).toHaveLength(1);
-  expect(sent[0]).toContain("Nothing was marked");
-  run("main", { heard: { id: "two", at: at(2), count: 2 }, end: at(5) });
-  time(6);
-  await check();
-  expect(sent).toHaveLength(1);
+  expect(prompts).toHaveLength(1);
 
   run("helper", { end: null });
   save({ type: "open", question: "Review it" });
@@ -123,30 +137,21 @@ test("A turn ended with no mark or used an unread result → ask once, and never
   run("helper", { end: at(7) });
   run("main", { heard: { id: "two", at: at(2), count: 2 }, end: at(7) });
   time(8);
-  await check();
-  expect(sent[1]).toContain('"helper" finished');
-  save({ type: "close", id: "review-it", outcome: "Fixed both findings" });
-  run("main", { heard: { id: "two", at: at(2), count: 2 }, end: at(9) });
-  time(10);
-  await check();
-  expect(sent).toHaveLength(2);
+  await check(reply("close", { id: "review-it", text: "Fixed both findings" }));
+  expect(prompts[1]).toContain('"helper" finished');
+  expect(get().topics.at(-1)?.state).toBe("resolved");
 });
 
-test("A conversation without a path was never checked → ask once to start one, from the second message", async () => {
-  const { save, run, time, at, sent, path, check } = setup();
+test("A conversation without a path stayed out of every project → start one and join a known project only", async () => {
+  const { save, run, time, at, path, check, get, reply } = setup();
   run("main", { end: at(1) });
   time(2);
-  await check();
-  expect(sent).toEqual([]);
-  run("main", { heard: { id: "two", at: at(3), count: 2 }, end: at(4) });
-  time(5);
-  await check();
-  await check();
-  expect(sent).toHaveLength(1);
-  expect(sent[0]).toContain("no path yet");
-  save({ type: "open", question: "Main" });
-  await check();
-  expect(sent).toHaveLength(1);
+  await check(
+    reply("open", { text: "Main" }),
+    reply("project", { text: "Invented" }),
+    reply("project", { text: "Garden / Plants" }),
+  );
+  expect(get()).toMatchObject({ title: "Main", group: "Garden / Plants" });
   expect(path.waiting()).toEqual([]);
   save({ type: "open", question: "Pick a color" });
   save({ type: "handoff", to: "user", bring: "Choose red or blue." });

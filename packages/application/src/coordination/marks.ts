@@ -7,13 +7,16 @@ import {
   type Handoff,
 } from "@plane/domain/review";
 import { reconcileInbox } from "@plane/domain/decisions";
+import { listen, marksFrom, named } from "./listener";
 import { newSession } from "@plane/domain/topics";
 import type { Session } from "@plane/domain/session";
 import type {
   SessionStore,
   ThreadReader,
   CheckLog,
-  CheckSender,
+  PathListener,
+  ProjectList,
+  TurnReader,
 } from "../ports";
 
 const settle = 15_000;
@@ -43,47 +46,48 @@ export function marks(
       return run ? [{ id, title: run.title, ended: run.end }] : [];
     });
   }
-  return {
-    save(this: void, thread: string, m: Mark) {
-      const s = linked(thread);
-      if (!s) {
-        if (m.type !== "open")
-          throw Error(
-            'No path here yet. Start with: plane open "the main question"',
-          );
-        const first = newSession(
-          crypto.randomUUID(),
-          m.question,
-          m.project ?? "",
-          thread,
+  function save(thread: string, m: Mark) {
+    const s = linked(thread);
+    if (!s) {
+      if (m.type !== "open")
+        throw Error(
+          'No path here yet. Start with: plane open "the main question"',
         );
-        const started: Session = {
-          ...first,
-          history: [
-            {
-              at: clock(),
-              who: "agent",
-              topic: first.focus,
-              text: `[open] ${first.title}`,
-            },
-          ],
-        };
-        store.write(started);
-        return started;
-      }
-      if (m.type === "handoff" && m.to !== "user" && !read(m.to))
-        throw Error(`No T3 conversation ${m.to} on this host.`);
-      const next = reconcileInbox(
-        mark(s, m, {
-          at: clock(),
-          lastHeard: read(thread)?.heard?.at,
-          running: handoffs(s).flatMap((w) => (w.ended ? [] : [w.id])),
-        }),
-        s,
+      const first = newSession(
+        crypto.randomUUID(),
+        m.question,
+        m.project ?? "",
+        thread,
       );
-      store.write(next);
-      return next;
-    },
+      const started: Session = {
+        ...first,
+        history: [
+          {
+            at: clock(),
+            who: "agent",
+            topic: first.focus,
+            text: `[open] ${first.title}`,
+          },
+        ],
+      };
+      store.write(started);
+      return started;
+    }
+    if (m.type === "handoff" && m.to !== "user" && !read(m.to))
+      throw Error(`No T3 conversation ${m.to} on this host.`);
+    const next = reconcileInbox(
+      mark(s, m, {
+        at: clock(),
+        lastHeard: read(thread)?.heard?.at,
+        running: handoffs(s).flatMap((w) => (w.ended ? [] : [w.id])),
+      }),
+      s,
+    );
+    store.write(next);
+    return next;
+  }
+  return {
+    save,
     look(this: void, thread: string) {
       const session = linked(thread);
       if (!session) return null;
@@ -114,9 +118,11 @@ export function marks(
     async check(
       threads: string[],
       log: CheckLog,
-      send: CheckSender,
-      command?: string,
+      said: TurnReader,
+      ask: PathListener,
+      projects: ProjectList,
     ) {
+      const problems: string[] = [];
       for (const thread of threads) {
         const run = read(thread);
         if (run?.status !== "completed" || !run.end) continue;
@@ -127,18 +133,29 @@ export function marks(
         const from = s?.id ?? thread;
         const found = (
           s ? gaps(s, run.heard, handoffs(s)) : unstarted(run.heard)
-        )
-          .filter((gap) => !log.asked(from, gap.key))
-          .slice(0, 4);
+        ).filter((gap) => !log.asked(from, gap.key));
         if (!found.length) continue;
-        const keys = found.map((gap) => gap.key);
-        log.add(from, keys);
-        const sent = await send(
-          thread,
-          `Plane check, sent automatically. This is not from the user.\n${found.map((gap) => `- ${gap.line}`).join("\n")}\n\n${usage}${command ? `\nHere, plane is ${command}` : ""}\n\nOnly mark the path. Do not repeat your answer or start work. Reply in one short line.`,
+        log.add(
+          from,
+          found.map((gap) => gap.key),
         );
-        if (!sent) log.drop(from, keys);
+        const last = s?.history.findLast((h) => h.who === "agent")?.at ?? "";
+        try {
+          const known = s?.group ? [] : await projects();
+          const answer = await ask(listen(s, found, said(thread, last), known));
+          const names = new Map<string, string>();
+          for (const { mark: m, name } of marksFrom(answer, known))
+            try {
+              const next = save(thread, named(m, names));
+              if (name) names.set(name, next.focus);
+            } catch (e) {
+              problems.push(`${thread}: ${m.type}: ${String(e)}`);
+            }
+        } catch (e) {
+          problems.push(`${thread}: ${String(e)}`);
+        }
       }
+      return problems;
     },
   };
 }

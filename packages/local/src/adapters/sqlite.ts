@@ -32,10 +32,6 @@ export function checkLog(db: Database): CheckLog {
           new Date().toISOString(),
         ]);
     },
-    drop(session, gaps) {
-      for (const gap of gaps)
-        db.run("DELETE FROM checks WHERE session=? AND gap=?", [session, gap]);
-    },
   };
 }
 
