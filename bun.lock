@@ -25,10 +25,12 @@
     "apps/cli": {
       "name": "@plane/cli",
       "bin": {
-        "plane-agent": "./src/agent.ts",
+        "plane": "./src/plane.ts",
       },
       "dependencies": {
         "@plane/agent-client": "workspace:*",
+        "@plane/domain": "workspace:*",
+        "@plane/local": "workspace:*",
       },
     },
     "apps/server": {

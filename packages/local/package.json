@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/server.ts"
+    ".": "./src/server.ts",
+    "./marks": "./src/marks.ts"
   },
   "dependencies": {
     "@plane/application": "workspace:*",

@@ -40,3 +40,16 @@ export type TranscriptReader = (
   turns: { id: string; role: "user" | "assistant"; at: string; text: string }[];
   before: string | null;
 };
+export type ThreadRun = {
+  title: string;
+  status: string;
+  end: string | null;
+  heard: { id: string; at: string; count: number } | null;
+};
+export type ThreadReader = (id: string) => ThreadRun | null;
+export interface CheckLog {
+  asked(this: void, session: string, key: string): boolean;
+  add(this: void, session: string, keys: string[]): void;
+  drop(this: void, session: string, keys: string[]): void;
+}
+export type CheckSender = (thread: string, message: string) => Promise<boolean>;

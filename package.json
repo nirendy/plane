@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "bin": {
-    "plane-agent": "./apps/cli/src/agent.ts"
+    "plane": "./apps/cli/src/plane.ts"
   },
   "scripts": {
     "start": "bun apps/server/src/server.ts",

@@ -108,7 +108,7 @@ export function planContext(
     ctl(s).checkpoint && `Checkpoint: ${JSON.stringify(ctl(s).checkpoint)}`,
     "Reference only. Check live state before acting. No new permissions.",
     ...parts,
-    s.threadId && `Read current state: plane-agent read ${s.threadId}`,
+    s.threadId && `Read current state: plane read ${s.threadId}`,
   ]
     .filter(Boolean)
     .join("\n");

@@ -1,6 +1,44 @@
-import type { Database } from "bun:sqlite";
+import { Database } from "bun:sqlite";
+import { mkdirSync } from "node:fs";
+import { homedir } from "node:os";
 import type { Session } from "@plane/domain/session";
-import type { SessionStore } from "@plane/application/ports";
+import type { CheckLog, SessionStore } from "@plane/application/ports";
+
+export function openStore() {
+  process.umask(0o077);
+  const dir = process.env.PLANE_HOME || `${homedir()}/.local/share/plane`;
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const db = new Database(`${dir}/maps.sqlite`);
+  db.run("PRAGMA busy_timeout=5000");
+  return db;
+}
+
+export function checkLog(db: Database): CheckLog {
+  db.run(
+    "CREATE TABLE IF NOT EXISTS checks(session TEXT,gap TEXT,at TEXT,PRIMARY KEY(session,gap))",
+  );
+  return {
+    asked: (session, gap) =>
+      Boolean(
+        db
+          .query("SELECT 1 FROM checks WHERE session=? AND gap=?")
+          .get(session, gap),
+      ),
+    add(session, gaps) {
+      for (const gap of gaps)
+        db.run("INSERT OR REPLACE INTO checks VALUES(?,?,?)", [
+          session,
+          gap,
+          new Date().toISOString(),
+        ]);
+    },
+    drop(session, gaps) {
+      for (const gap of gaps)
+        db.run("DELETE FROM checks WHERE session=? AND gap=?", [session, gap]);
+    },
+  };
+}
+
 export function sqliteSessions(db: Database): SessionStore {
   db.run(
     "CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY, thread TEXT UNIQUE, data TEXT NOT NULL, undo TEXT)",
@@ -50,7 +88,14 @@ export function sqliteSessions(db: Database): SessionStore {
     db.run("INSERT INTO changes VALUES(?,?,?)", [
       s.id,
       s.revision,
-      JSON.stringify({ ...event, revision: s.revision, topics: changed }),
+      JSON.stringify({
+        ...event,
+        revision: s.revision,
+        topics: changed,
+        ...(!prev || prev.focus !== s.focus || prev.threadId !== s.threadId
+          ? { focusChange: { at: Date.now(), topic: s.focus } }
+          : {}),
+      }),
     ]);
     save.run(
       s.id,
@@ -78,4 +123,14 @@ export function sqliteSessions(db: Database): SessionStore {
         .map(([x]) => JSON.parse(String(x)));
     },
   };
+}
+
+export function focusHistory(db: Database, id: string) {
+  return db
+    .query(
+      `SELECT revision, json_extract(event,'$.focusChange.at') AS at,
+    json_extract(event,'$.focusChange.topic') AS topic FROM changes
+    WHERE session=? AND json_type(event,'$.focusChange')='object' ORDER BY revision`,
+    )
+    .all(id) as { revision: number; at: number; topic: string }[];
 }

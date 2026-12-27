@@ -9,11 +9,10 @@ import {
   publishRequest,
 } from "@plane/protocol";
 import { readTurns } from "./adapters/t3/turns";
-import { sqliteSessions } from "./adapters/sqlite";
+import { anchors } from "./adapters/t3/anchors";
+import { focusHistory, openStore, sqliteSessions } from "./adapters/sqlite";
 import { activity } from "./adapters/t3/activity";
-import { Database } from "bun:sqlite";
-import { mkdirSync } from "node:fs";
-import { homedir } from "node:os";
+import type { Database } from "bun:sqlite";
 import {
   type ConversationPorts,
   Conflict,
@@ -31,6 +30,7 @@ export type LocalOptions = {
   readActivity: ActivityReader;
   assets?: Assets;
   transcript?: TranscriptReader;
+  resolveAnchors?: typeof anchors;
 };
 export function serve({
   port,
@@ -39,6 +39,7 @@ export function serve({
   readActivity,
   assets,
   transcript,
+  resolveAnchors = anchors,
 }: LocalOptions) {
   const clients = new Set<ReadableStreamDefaultController<string>>();
   const repository = sqliteSessions(db);
@@ -112,6 +113,16 @@ export function serve({
           : failure("No linked map for this thread.", 404);
       }
       const params = new URL(req.url).searchParams;
+      if (path === "/api/anchors") {
+        const s = repository.latest(params.get("session") ?? "");
+        if (!s?.threadId) return failure("Choose a linked map.", 404);
+        try {
+          const runs = resolveAnchors(s.threadId, focusHistory(db, s.id));
+          return Response.json({ revision: s.revision, runs }, { headers });
+        } catch {
+          return failure("T3 context index unavailable.", 503);
+        }
+      }
       if (path === "/api/turns") {
         try {
           const page = app.turns(
@@ -181,12 +192,18 @@ export function serve({
     },
   });
   let work: ReturnType<typeof activity> = null;
+  let seen = "";
   function updateWork() {
     const next = readActivity(
       app.state().sessions.flatMap((s) => (s.threadId ? [s.threadId] : [])),
     );
     void app.advance(next);
-    if (JSON.stringify(work) === JSON.stringify(next)) return;
+    const state = JSON.stringify([
+      next,
+      app.state().sessions.map((s) => s.revision),
+    ]);
+    if (seen === state) return;
+    seen = state;
     work = next;
     for (const c of clients) c.enqueue("data: refresh\n\n");
   }
@@ -214,12 +231,9 @@ export function serve({
 }
 
 export function start(assets: Assets) {
-  process.umask(0o077);
-  const dir = process.env.PLANE_HOME || `${homedir()}/.local/share/plane`;
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
   const { server } = serve({
     port: Number(process.env.PLANE_PORT || 47371),
-    db: new Database(`${dir}/maps.sqlite`),
+    db: openStore(),
     bridge: t3Bridge(),
     readActivity: activity,
     transcript: readTurns,

@@ -16,7 +16,7 @@ const allowed = [
   /^\.github\/(renovate\.json|zizmor\.yml|workflows\/[\w-]+\.ya?ml)$/,
   /^\.github\/projections\/[\w-]+\/(projection\.json|rules(\.test)?\.yaml)$/,
   /^(apps\/(web|server|cli)|packages\/(domain|application|protocol|ui|agent-client|local))\/(package|tsconfig)\.json$/,
-  /^apps\/(cli\/src\/agent\.ts|server\/src\/server\.ts|web\/(src\/index\.html|playwright\.config\.ts|tests\/[\w-]+\.test\.ts))$/,
+  /^apps\/(cli\/src\/(agent|plane)\.ts|server\/src\/server\.ts|web\/(src\/index\.html|playwright\.config\.ts|tests\/[\w-]+\.test\.ts))$/,
   /^packages\/(domain|application|protocol|local|ui|agent-client)\/(src|tests)\/([\w-]+\/)*[\w.-]+\.ts$/,
   /^packages\/local\/src\/adapters\/t3\/(output|reply)\.json$/,
   /^packages\/ui\/(src\/browser\/(app\.css|tsconfig\.json))$/,

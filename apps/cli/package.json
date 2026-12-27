@@ -3,13 +3,15 @@
   "private": true,
   "type": "module",
   "bin": {
-    "plane-agent": "./src/agent.ts"
+    "plane": "./src/plane.ts"
   },
   "dependencies": {
-    "@plane/agent-client": "workspace:*"
+    "@plane/agent-client": "workspace:*",
+    "@plane/domain": "workspace:*",
+    "@plane/local": "workspace:*"
   },
   "scripts": {
     "check": "tsc -p tsconfig.json",
-    "start": "bun src/agent.ts"
+    "start": "bun src/plane.ts"
   }
 }
