@@ -6,21 +6,26 @@ import type { Session } from "@plane/domain/session";
 import { localPath, watch } from "@plane/local/marks";
 import { exchange } from "./agent";
 
-const usage = `plane
+const usage = `Keep the path of this conversation while you work. The user and other agents read it.
+
+plane shows the path
 plane open "question" [--detour] [--under ID]
-plane project "Name / part"
-plane close ID "how it ended"
+plane close ID "what you chose, over what, and why"
 plane park ID "what would bring it back"
 plane return ID
 plane handoff ID "what the user must do"
 plane delegate ID THREAD "what to bring back"
-Close only what needs nothing more from anyone. Hand off a pull request to merge, a review or a question for the user.`;
+Open the main question of the conversation first. A new question goes under the current one, so add --under root for a separate one.
+Mark a new question, a choice, a detour or something the user must do. Do not mark your own steps.
+Close only what needs nothing more from anyone. Hand off a pull request to merge, a review or a question for the user.
+What you mark stays. A reader fills in the rest after your reply.`;
 
 const [verb, ...rest] = process.argv.slice(2);
 try {
   if (["read", "publish", "resume", "finish"].includes(verb))
     await exchange([verb, ...rest]);
   else if (verb === "watch") await watch();
+  else if (verb === "--help") console.log(usage);
   else {
     const thread = process.env.T3CODE_THREAD_ID;
     if (!thread) throw Error("Run this inside a T3 conversation.");
@@ -52,8 +57,6 @@ function parse(s: Session | undefined): Mark {
         under: values.under ?? s?.focus ?? "root",
         detour: values.detour ?? false,
       };
-    case "project 1":
-      return { type: "project", name: first };
     case "close 2":
       return { type: "close", id: first, outcome: second };
     case "park 2":

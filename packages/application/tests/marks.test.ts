@@ -130,3 +130,40 @@ test("A topic was printed under the wrong parent, so the model misread the path 
     "  b",
   ]);
 });
+
+test("The reader closed a question the agent had just reopened → keep what the agent marked since the last reading, and fill in the rest", async () => {
+  const { save, follow, get } = setup();
+  await follow(10, () => [open("root"), open("hose"), open("tap")]);
+  save({ type: "return", id: "hose" }, 20);
+  const problems = await follow(30, () => [
+    { type: "close", id: "hose", outcome: "The green one" },
+    { type: "close", id: "tap", outcome: "Not broken" },
+  ]);
+  expect(problems).toContain("close: The agent marked hose itself.");
+  expect(get().topics.map((t) => t.state)).toEqual([
+    "open",
+    "open",
+    "resolved",
+  ]);
+  await follow(50, () => [
+    { type: "close", id: "hose", outcome: "The green one" },
+  ]);
+  expect(get().topics[1].state).toBe("resolved");
+});
+
+test("A topic the agent only opened never reached the user, and one they answered at once kept waiting → fill in after an open mark or a reply", async () => {
+  const { save, follow, get } = setup();
+  await follow(10, () => [open("root")]);
+  save(open("merge"), 20);
+  await follow(30, () => [
+    { type: "handoff", id: "merge", bring: "Merge it." },
+  ]);
+  expect(get().routes?.merge.owner).toBe("user");
+  save({ type: "handoff", id: "merge", bring: "Merge it now." }, 40);
+  await follow(
+    60,
+    () => [{ type: "close", id: "merge", outcome: "Merged" }],
+    45,
+  );
+  expect(get().topics[1].state).toBe("resolved");
+});
