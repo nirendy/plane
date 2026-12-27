@@ -1,58 +1,55 @@
 import { Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
-import type { Said, ThreadRun } from "@plane/application/ports";
+import type { EndedTurn, Said } from "@plane/application/ports";
 import { statePath } from "./activity";
 
 const byUser =
   "m.role='user' AND json_extract(m.payload_json,'$.createdBy')='user'";
 
-export function lastRun(thread: string, path = statePath()): ThreadRun | null {
-  if (!existsSync(path)) return null;
+export function lastHeard(
+  { thread, until }: EndedTurn,
+  path = statePath(),
+): string | null {
   const db = new Database(path, { readonly: true });
   try {
-    return db
-      .query<ThreadRun, [string]>(
-        `SELECT r.status status, r.completed_at "end", (
-        SELECT MAX(m.created_at) FROM orchestration_v2_projection_messages m
-        WHERE m.thread_id=t.thread_id AND ${byUser}
-          AND json_extract(m.payload_json,'$.scheduledTaskId') IS NULL
-          AND ltrim(json_extract(m.payload_json,'$.text')) NOT LIKE '/%') heard
-      FROM orchestration_v2_projection_threads t
-      JOIN orchestration_v2_projection_runs r ON r.thread_id=t.thread_id
-      WHERE t.thread_id=? AND t.deleted_at IS NULL
-      ORDER BY r.ordinal DESC LIMIT 1`,
+    const last = db
+      .query<{ at: string | null }, [string, string]>(
+        `SELECT MAX(m.created_at) "at" FROM orchestration_v2_projection_messages m
+      WHERE m.thread_id=? AND m.created_at<=? AND ${byUser}
+        AND json_extract(m.payload_json,'$.scheduledTaskId') IS NULL
+        AND ltrim(json_extract(m.payload_json,'$.text')) NOT LIKE '/%'`,
       )
-      .get(thread);
+      .get(thread, until);
+    return last?.at ?? null;
   } finally {
     db.close();
   }
 }
 
-export function endedSince(since: string, path = statePath()) {
+export function endedSince(since: string, path = statePath()): EndedTurn[] {
   if (!existsSync(path)) return [];
   const db = new Database(path, { readonly: true });
   try {
     return db
-      .query<{ thread: string; end: string | null }, [string]>(
+      .query<{ thread: string; until: string | null }, [string]>(
         `SELECT t.thread_id thread, (
         SELECT r.completed_at FROM orchestration_v2_projection_runs r
-        WHERE r.thread_id=t.thread_id ORDER BY r.ordinal DESC LIMIT 1) "end"
+        WHERE r.thread_id=t.thread_id ORDER BY r.ordinal DESC LIMIT 1) until
       FROM orchestration_v2_projection_threads t
       WHERE t.deleted_at IS NULL AND t.archived_at IS NULL AND t.updated_at>=?
         AND EXISTS (SELECT 1 FROM orchestration_v2_projection_messages m
           WHERE m.thread_id=t.thread_id AND ${byUser})`,
       )
       .all(since)
-      .flatMap(({ thread, end }) => (end ? [{ thread, end }] : []));
+      .flatMap(({ thread, until }) => (until ? [{ thread, until }] : []));
   } finally {
     db.close();
   }
 }
 
-export function saidBetween(
-  thread: string,
+export function saidAfter(
+  { thread, until }: EndedTurn,
   after: string,
-  until: string,
   path = statePath(),
 ): Said[] {
   const db = new Database(path, { readonly: true });

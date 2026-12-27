@@ -25,7 +25,7 @@ export function readingLog(db: Database): ReadingLog {
           [string]
         >("SELECT until FROM readings WHERE thread=?")
         .get(thread)?.until ?? "",
-    save: (thread, until) => {
+    save: ({ thread, until }) => {
       db.run("INSERT OR REPLACE INTO readings VALUES(?,?)", [thread, until]);
     },
   };

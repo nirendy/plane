@@ -1,11 +1,12 @@
-import type { Mark } from "@plane/domain/marks";
+import { Refusal, type Mark } from "@plane/domain/marks";
 import type { Session } from "@plane/domain/session";
 import type {
+  EndedTurn,
+  LastHeard,
   ProjectList,
   ReadingLog,
   Said,
   SmallModel,
-  ThreadReader,
   TurnReader,
 } from "../ports";
 import type { paths } from "./marks";
@@ -15,44 +16,49 @@ const settling = 15_000;
 
 export function pathReader(ports: {
   path: ReturnType<typeof paths>;
-  read: ThreadReader;
+  heard: LastHeard;
   said: TurnReader;
   ask: SmallModel;
   projects: ProjectList;
   log: ReadingLog;
   clock(this: void): number;
 }) {
-  const { path, read, said, ask, projects, log, clock } = ports;
-  return async function follow(thread: string): Promise<string[]> {
-    const run = read(thread);
-    const until = run?.end;
-    if (!until || !run.heard || run.status !== "completed") return [];
+  const { path, heard, said, ask, projects, log, clock } = ports;
+  return async function follow(turn: EndedTurn): Promise<string[]> {
+    const { thread, until } = turn;
     const after = log.until(thread);
     if (until <= after || clock() - Date.parse(until) < settling) return [];
     const s = path.at(thread);
     if (s?.control && s.control.mode !== "open") return [];
-    const known = s?.group ? [] : await projects();
-    const answer = marksIn(
-      await ask(prompt(s, said(thread, after, until), known), schema),
+    const problems: string[] = [];
+    const known = s?.group
+      ? []
+      : await projects().catch((e: unknown) => {
+          problems.push(String(e));
+          return [];
+        });
+    const marks = marksIn(
+      await ask(prompt(s, said(turn, after), known), schema),
     );
     if (path.at(thread)?.revision !== s?.revision) return [];
-    const refused = answer.flatMap((m) => {
+    const now = { at: until, heard: heard(turn) };
+    for (const m of marks)
       try {
-        if (
-          m.type === "project" &&
-          !known.some((p) => p.startsWith(`${m.name}:`))
-        )
-          throw Error(`Unknown project: ${m.name}`);
-        path.save(thread, m, { at: until, heard: run.heard });
-        return [];
+        if (m.type === "project" && !names(known).includes(m.name))
+          throw new Refusal(`Unknown project: ${m.name}`);
+        path.save(thread, m, now);
       } catch (e) {
-        return [`${m.type}: ${e instanceof Error ? e.message : String(e)}`];
+        if (!(e instanceof Refusal)) throw e;
+        problems.push(`${m.type}: ${e.message}`);
       }
-    });
-    log.save(thread, until);
-    return refused;
+    if (!path.at(thread))
+      throw Error(["No main question found.", ...problems].join(" "));
+    log.save(turn);
+    return problems;
   };
 }
+
+const names = (projects: string[]) => projects.map((p) => p.split(":")[0]);
 
 type ReaderMark = Exclude<Mark, { type: "delegate" }>;
 const fields: {
@@ -133,7 +139,7 @@ Rules:
 - Close only what the messages show is finished, and only topics that are open. Close the topics under it first.
 - Write a question in at most 75 characters and a result in at most 110. Use short, simple English and address the user as "you".
 
-${s ? `Path now:\n${outline(s)}\nProject: ${s.group || "none"}` : "There is no path yet. The first mark is open, with the main question: what the user first came for, in general words, not their latest message. Its id is always root. Then open the topic the last messages are about under root, if it is a different one."}
+${s ? `Path now:\n${outline(s).join("\n")}\nProject: ${s.group || "none"}` : "There is no path yet. The first mark is open, with the main question: what the user first came for, in general words, not their latest message. Its id is always root. Then open the topic the last messages are about under root, if it is a different one."}
 ${projects.length ? `\nKnown projects and their parts:\n${projects.join("\n")}\nAdd one project mark, after any open mark, when the main question belongs to one of these parts. Copy the text before the colon exactly. If none fits, add no project mark.\n` : ""}
 New messages:
 ${said.map((m) => `<${m.who}>\n${m.text}\n</${m.who}>`).join("\n")}`;

@@ -26,7 +26,9 @@ try {
     if (!thread) throw Error("Run this inside a T3 conversation.");
     const path = localPath(thread);
     const s = verb ? path.save(parse(path.session())) : path.session();
-    console.log(s ? `Project: ${s.group || "none"}\n${outline(s)}` : usage);
+    console.log(
+      s ? `Project: ${s.group || "none"}\n${outline(s).join("\n")}` : usage,
+    );
   }
 } catch (e) {
   console.error(e instanceof Error ? e.message : e);
@@ -39,6 +41,7 @@ function parse(s: Session | undefined): Mark {
     allowPositionals: true,
     options: { under: { type: "string" }, detour: { type: "boolean" } },
   });
+  if (verb !== "open" && Object.keys(values).length) throw Error(usage);
   const [first, second, third] = words;
   switch (`${verb} ${words.length}`) {
     case "open 1":
@@ -69,6 +72,8 @@ function parse(s: Session | undefined): Mark {
 function shortId(s: Session | undefined, question: string) {
   const words = question.toLowerCase().match(/[a-z0-9]+/g) ?? ["topic"];
   const id = words.slice(0, 4).join("-").slice(0, 50);
-  const same = s?.topics.filter((t) => t.id.startsWith(id)).length;
-  return same ? `${id}-${same + 1}` : id;
+  const taken = new Set(s?.topics.map((t) => t.id));
+  let free = id;
+  for (let n = 2; taken.has(free); n++) free = `${id}-${n}`;
+  return free;
 }

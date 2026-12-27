@@ -1,4 +1,10 @@
-import { mark, start, type Mark, type Moment } from "@plane/domain/marks";
+import {
+  mark,
+  Refusal,
+  start,
+  type Mark,
+  type Moment,
+} from "@plane/domain/marks";
 import { reconcileInbox } from "@plane/domain/decisions";
 import type { SessionStore } from "../ports";
 
@@ -21,6 +27,6 @@ export function paths(store: SessionStore) {
 
 function first(thread: string, m: Mark, now: Moment) {
   if (m.type !== "open")
-    throw Error("No path here yet. Open the main question first.");
+    throw new Refusal("No path here yet. Open the main question first.");
   return start(crypto.randomUUID(), thread, m.question, now.at);
 }

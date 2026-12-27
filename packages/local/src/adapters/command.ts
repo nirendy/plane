@@ -27,6 +27,7 @@ export async function command(
     stdout: said,
     stderr: problem,
     timeout,
+    killSignal: "SIGKILL",
   });
   if (await run.exited)
     throw Error(

@@ -17,6 +17,7 @@ export type Mark =
   | { type: "delegate"; id: string; thread: string; bring: string }
   | { type: "project"; name: string };
 export type Moment = { at: string; heard: string | null };
+export class Refusal extends Error {}
 
 export function start(
   id: string,
@@ -81,22 +82,22 @@ export function mark(s: Session, m: Mark, now: Moment): Session {
   }
 }
 
-export function trail(s: Session, id: string): Topic[] {
+function trail(s: Session, id: string): Topic[] {
   const topic = find(s, id);
   return [topic, ...(topic.parent ? trail(s, topic.parent) : [])];
 }
 
 function open(s: Session, m: Extract<Mark, { type: "open" }>, now: Moment) {
   if (!/^[a-z0-9-]{1,60}$/.test(m.id))
-    throw Error("Use a short id such as pick-a-hose.");
+    throw new Refusal("Use a short id such as pick-a-hose.");
   const question = said(m.question);
   const under = find(s, m.under);
   if (under.state !== "open")
-    throw Error(`${under.id} is ${under.state}. Return to it first.`);
+    throw new Refusal(`${under.id} is ${under.state}. Return to it first.`);
   const same = s.topics.find(
     (t) => t.id === m.id || t.question.toLowerCase() === question.toLowerCase(),
   );
-  if (same) throw Error(`Already saved as ${same.id}. Return to it.`);
+  if (same) throw new Refusal(`Already saved as ${same.id}. Return to it.`);
   const topic = newTopic(m.id, under.id, question);
   const scope = m.detour ? "outside" : inherited(s, under).scope;
   return {
@@ -122,7 +123,7 @@ function settle(
     (t) => t !== topic && t.state === "open" && trail(s, t.id).includes(topic),
   );
   if (below.length)
-    throw Error(
+    throw new Refusal(
       `Still open under ${id}: ${below.map((t) => t.id).join(", ")}. Settle each first.`,
     );
   const next = save(s, now, {
@@ -144,9 +145,16 @@ function reopen(s: Session, id: string, now: Moment): Session {
       }),
     s,
   );
+  const topic = find(s, id);
   const next = settled.length
     ? opened
-    : save(s, now, { topic: find(s, id), text: "[return]" });
+    : save(s, now, {
+        topic,
+        text: "[return]",
+        ...(s.routes?.[id]?.owner === "user" && !waits(s, topic, now)
+          ? { route: { owner: "agent" } }
+          : {}),
+      });
   return { ...next, revision: s.revision + 1, focus: id };
 }
 
@@ -170,22 +178,27 @@ function save(
   };
 }
 
-function answered(s: Session, topic: Topic, now: Moment) {
+function waits(s: Session, topic: Topic, now: Moment) {
   const route = s.routes?.[topic.id];
-  if (route?.owner !== "user") return topic;
   const asked =
-    route.asked ?? s.history.findLast((h) => h.topic === topic.id)?.at ?? "";
-  if ((now.heard ?? "") <= asked)
-    throw Error(`${topic.id} waits for the user, who has not replied yet.`);
+    route?.asked ?? s.history.findLast((h) => h.topic === topic.id)?.at ?? "";
+  return route?.owner === "user" && (now.heard ?? "") <= asked;
+}
+
+function answered(s: Session, topic: Topic, now: Moment) {
+  if (waits(s, topic, now))
+    throw new Refusal(
+      `${topic.id} waits for the user, who has not replied yet.`,
+    );
   return topic;
 }
 
 function branch(s: Session, id: string) {
   const topic = find(s, id);
   if (!topic.parent)
-    throw Error("The main question belongs to the user. Leave it open.");
+    throw new Refusal("The main question belongs to the user. Leave it open.");
   if (topic.state !== "open")
-    throw Error(`${id} is ${topic.state}. Return to it first.`);
+    throw new Refusal(`${id} is ${topic.state}. Return to it first.`);
   return topic;
 }
 
@@ -198,11 +211,12 @@ function find(s: Session, id: string) {
   const topic = s.topics.find((t) => t.id === id);
   if (topic) return topic;
   const ids = s.topics.filter((t) => t.state === "open").map((t) => t.id);
-  throw Error(`Unknown topic: ${id}. Open: ${ids.join(", ")}`);
+  throw new Refusal(`Unknown topic: ${id}. Open: ${ids.join(", ")}`);
 }
 
 function said(value: string) {
   const text = value.trim();
-  if (!text || text.length > 500) throw Error("Say it in 1 to 500 characters.");
+  if (!text || text.length > 500)
+    throw new Refusal("Say it in 1 to 500 characters.");
   return text;
 }
