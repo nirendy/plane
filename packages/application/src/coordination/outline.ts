@@ -1,6 +1,12 @@
+import { helping, type Helper } from "@plane/domain/marks";
 import type { Session } from "@plane/domain/session";
 
-export function outline(s: Session, under: string | null = null, depth = 0) {
+export function outline(
+  s: Session,
+  helpers: Helper[],
+  under: string | null = null,
+  depth = 0,
+) {
   return s.topics
     .filter((t) => t.parent === under)
     .flatMap((t): string[] => {
@@ -10,8 +16,12 @@ export function outline(s: Session, under: string | null = null, depth = 0) {
         ...(t.id === s.focus ? ["current"] : []),
         t.parent ? t.state : "main question",
         ...(waits ? [`waits for the user: ${t.next}`] : []),
+        ...(t.state === "open" ? helping(s, t.id, helpers) : []).map(
+          (h) =>
+            `helper "${h.title}" ${h.running ? "still works" : "finished"}`,
+        ),
         t.question,
       ].join(" | ");
-      return [line, ...outline(s, t.id, depth + 1)];
+      return [line, ...outline(s, helpers, t.id, depth + 1)];
     });
 }
