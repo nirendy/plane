@@ -1,79 +1,31 @@
 #!/usr/bin/env bun
-import { parseArgs } from "node:util";
 import { outline } from "@plane/application/outline";
-import type { Mark } from "@plane/application/marks";
-import type { Session } from "@plane/domain/session";
-import { localPath, watch } from "@plane/local/marks";
+import { savedPath, watch } from "@plane/local/marks";
 import { exchange } from "./agent";
 
-const usage = `plane
-plane open "question" [--detour] [--under ID]
-plane project "Name / part"
-plane close ID "how it ended"
-plane park ID "what would bring it back"
-plane return ID
-plane handoff ID "what the user must do"
-plane delegate ID THREAD "what to bring back"
-Close only what needs nothing more from anyone. Hand off a pull request to merge, a review or a question for the user.`;
+const usage = `plane shows the project and path of this T3 conversation. The path updates itself after each reply.
+plane watch keeps the paths of this computer up to date.`;
 
 const [verb, ...rest] = process.argv.slice(2);
 try {
   if (["read", "publish", "resume", "finish"].includes(verb))
     await exchange([verb, ...rest]);
   else if (verb === "watch") await watch();
-  else {
+  else if (["help", "-h", "--help"].includes(verb)) console.log(usage);
+  else if (verb) {
+    console.log(`Unknown command: ${verb}\n${usage}`);
+    process.exitCode = 2;
+  } else {
     const thread = process.env.T3CODE_THREAD_ID;
     if (!thread) throw Error("Run this inside a T3 conversation.");
-    const path = localPath(thread);
-    const s = verb ? path.save(parse(path.session())) : path.session();
+    const s = savedPath(thread);
     console.log(
-      s ? `Project: ${s.group || "none"}\n${outline(s).join("\n")}` : usage,
+      s
+        ? `Project: ${s.group || "none"}\n${outline(s).join("\n")}`
+        : "No path yet. It appears after the first reply.",
     );
   }
 } catch (e) {
   console.error(e instanceof Error ? e.message : e);
   process.exitCode = 1;
-}
-
-function parse(s: Session | undefined): Mark {
-  const { values, positionals: words } = parseArgs({
-    args: rest,
-    allowPositionals: true,
-    options: { under: { type: "string" }, detour: { type: "boolean" } },
-  });
-  if (verb !== "open" && Object.keys(values).length) throw Error(usage);
-  const [first, second, third] = words;
-  switch (`${verb} ${words.length}`) {
-    case "open 1":
-      return {
-        type: "open",
-        id: shortId(s, first),
-        question: first,
-        under: values.under ?? s?.focus ?? "root",
-        detour: values.detour ?? false,
-      };
-    case "project 1":
-      return { type: "project", name: first };
-    case "close 2":
-      return { type: "close", id: first, outcome: second };
-    case "park 2":
-      return { type: "park", id: first, until: second };
-    case "return 1":
-      return { type: "return", id: first };
-    case "handoff 2":
-      return { type: "handoff", id: first, bring: second };
-    case "delegate 3":
-      return { type: "delegate", id: first, thread: second, bring: third };
-    default:
-      throw Error(usage);
-  }
-}
-
-function shortId(s: Session | undefined, question: string) {
-  const words = question.toLowerCase().match(/[a-z0-9]+/g) ?? ["topic"];
-  const id = words.slice(0, 4).join("-").slice(0, 50);
-  const taken = new Set(s?.topics.map((t) => t.id));
-  let free = id;
-  for (let n = 2; taken.has(free); n++) free = `${id}-${n}`;
-  return free;
 }

@@ -60,10 +60,9 @@ export function pathReader(ports: {
 
 const names = (projects: string[]) => projects.map((p) => p.split(":")[0]);
 
-type ReaderMark = Exclude<Mark, { type: "delegate" }>;
 const fields: {
-  [T in ReaderMark["type"]]: Record<
-    Exclude<keyof Extract<ReaderMark, { type: T }>, "type">,
+  [T in Mark["type"]]: Record<
+    Exclude<keyof Extract<Mark, { type: T }>, "type">,
     "string" | "boolean"
   >;
 } = {
@@ -101,7 +100,7 @@ const schema = record({
   },
 });
 
-function isMark(value: unknown): value is ReaderMark {
+function isMark(value: unknown): value is Mark {
   if (!value || typeof value !== "object" || !("type" in value)) return false;
   const words = Object.entries(fields).find(([type]) => type === value.type);
   return Boolean(
@@ -112,7 +111,7 @@ function isMark(value: unknown): value is ReaderMark {
   );
 }
 
-function marksIn(answer: unknown): ReaderMark[] {
+function marksIn(answer: unknown): Mark[] {
   if (answer && typeof answer === "object" && "marks" in answer)
     if (Array.isArray(answer.marks) && answer.marks.every(isMark))
       return answer.marks;

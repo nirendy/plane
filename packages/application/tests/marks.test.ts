@@ -104,7 +104,6 @@ test("A merge the user still had to do disappeared, and an answered one kept wai
   for (const m of [
     close,
     { type: "park", id: "old-tools", until: "Later" },
-    { type: "delegate", id: "old-tools", thread: "helper", bring: "Look" },
   ] satisfies Mark[])
     expect(() => save(m, 6)).toThrow("not replied");
   expect(() =>
