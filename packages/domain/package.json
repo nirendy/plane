@@ -8,8 +8,7 @@
     "./decisions": "./src/work/decisions.ts",
     "./continuation": "./src/work/continuation.ts",
     "./goals": "./src/work/goals.ts",
-    "./marks": "./src/work/marks.ts",
-    "./review": "./src/work/review.ts"
+    "./marks": "./src/work/marks.ts"
   },
   "scripts": {
     "check": "tsc -p tsconfig.json"

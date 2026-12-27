@@ -7,7 +7,9 @@
     "./ports": "./src/ports.ts",
     "./prompt": "./src/coordination/prompt.ts",
     "./checkpoints": "./src/coordination/checkpoints.ts",
-    "./marks": "./src/coordination/marks.ts"
+    "./marks": "./src/coordination/marks.ts",
+    "./outline": "./src/coordination/outline.ts",
+    "./reader": "./src/coordination/reader.ts"
   },
   "dependencies": {
     "@plane/domain": "workspace:*"

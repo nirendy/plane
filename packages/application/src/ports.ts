@@ -40,16 +40,13 @@ export type TranscriptReader = (
   turns: { id: string; role: "user" | "assistant"; at: string; text: string }[];
   before: string | null;
 };
-export type ThreadRun = {
-  title: string;
-  status: string;
-  end: string | null;
-  heard: { id: string; at: string; count: number } | null;
-};
-export type ThreadReader = (id: string) => ThreadRun | null;
-export interface CheckLog {
-  asked(this: void, session: string, key: string): boolean;
-  add(this: void, session: string, keys: string[]): void;
-  drop(this: void, session: string, keys: string[]): void;
+export type EndedTurn = { thread: string; until: string };
+export type LastHeard = (turn: EndedTurn) => string | null;
+export interface ReadingLog {
+  until(this: void, thread: string): string;
+  save(this: void, turn: EndedTurn): void;
 }
-export type CheckSender = (thread: string, message: string) => Promise<boolean>;
+export type Said = { who: "user" | "agent"; text: string };
+export type TurnReader = (turn: EndedTurn, after: string) => Said[];
+export type SmallModel = (prompt: string, schema: object) => Promise<unknown>;
+export type ProjectList = () => Promise<string[]>;

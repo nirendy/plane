@@ -1,29 +1,52 @@
-import { marks, recent } from "@plane/application/marks";
-import { checkLog, openStore, sqliteSessions } from "./adapters/sqlite";
-import { remind } from "./adapters/t3/bridge";
-import { activeSince, lastRun } from "./adapters/t3/runs";
+import { paths, type Mark } from "@plane/application/marks";
+import { pathReader } from "@plane/application/reader";
+import { smallModel } from "./adapters/codex";
+import { knownProjects } from "./adapters/projects";
+import { openStore, readingLog, sqliteSessions } from "./adapters/sqlite";
+import { endedSince, lastHeard, saidAfter } from "./adapters/t3/runs";
 
-export { usage } from "@plane/application/marks";
-export function localMarks() {
-  const db = openStore();
-  const path = marks(sqliteSessions(db), lastRun);
-  const log = checkLog(db);
+const day = 86_400_000;
+
+export function localPath(thread: string) {
+  const path = paths(sqliteSessions(openStore()));
   return {
-    save: path.save,
-    look: path.look,
-    waiting: path.waiting,
-    async watch(threads: string[]) {
-      for (;;) {
-        try {
-          const active = threads.length
-            ? threads
-            : activeSince(new Date(Date.now() - recent).toISOString());
-          await path.check(active, log, remind, process.env.PLANE_COMMAND);
-        } catch (e) {
-          console.error(e instanceof Error ? e.message : e);
-        }
-        await Bun.sleep(10_000);
-      }
+    session: () => path.at(thread),
+    save(m: Mark) {
+      const at = new Date().toISOString();
+      return path.save(thread, m, {
+        at,
+        heard: lastHeard({ thread, until: at }),
+      });
     },
   };
+}
+
+export async function watch() {
+  const db = openStore();
+  const follow = pathReader({
+    path: paths(sqliteSessions(db)),
+    heard: lastHeard,
+    said: saidAfter,
+    ask: smallModel,
+    projects: knownProjects,
+    log: readingLog(db),
+    clock: Date.now,
+  });
+  const failed = new Map<string, { again: number; wait: number }>();
+  for (;;) {
+    for (const turn of endedSince(new Date(Date.now() - day).toISOString())) {
+      const last = failed.get(turn.thread);
+      if (last && Date.now() < last.again) continue;
+      try {
+        for (const problem of await follow(turn))
+          console.error(`${turn.thread}: ${problem}`);
+        failed.delete(turn.thread);
+      } catch (e) {
+        console.error(`${turn.thread}: ${String(e)}`);
+        const wait = Math.min((last?.wait ?? 30_000) * 2, day);
+        failed.set(turn.thread, { again: Date.now() + wait, wait });
+      }
+    }
+    await Bun.sleep(10_000);
+  }
 }

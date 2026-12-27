@@ -3,7 +3,7 @@ import { Database } from "bun:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { activeSince, lastRun } from "../src/adapters/t3/runs";
+import { endedSince, lastHeard } from "../src/adapters/t3/runs";
 
 test("A later automatic turn hid the user's message → keep the last one they wrote", () => {
   const dir = mkdtempSync(join(tmpdir(), "plane-runs-"));
@@ -41,29 +41,20 @@ test("A later automatic turn hid the user's message → keep the last one they w
       "INSERT INTO orchestration_v2_projection_messages VALUES(?,?,?,?,?)",
       [id, "demo", "user", `2026-01-0${n}`, JSON.stringify(message)],
     );
-    return lastRun("demo", path);
+    return lastHeard({ thread: "demo", until: "2026-02" }, path);
   }
   try {
-    const heard = { id: "r1", at: "2026-01-01", count: 1 };
-    expect(turn({ createdBy: "user", text: "Which one?" })).toEqual({
-      title: "Demo",
-      status: "completed",
-      end: "2026-01-01T01",
-      heard,
-    });
+    expect(turn({ createdBy: "user", text: "Which one?" })).toBe("2026-01-01");
     for (const automatic of [
       { createdBy: "agent", text: "Plane check" },
       { createdBy: "user", text: " /compact" },
       { createdBy: "user", text: "Daily", scheduledTaskId: "t" },
     ])
-      expect(turn(automatic)?.heard).toEqual(heard);
-    expect(turn({ createdBy: "user", text: "Next" })?.heard).toMatchObject({
-      id: "r5",
-      count: 2,
-    });
-    expect(activeSince("2026-01-05", path)).toEqual(["demo"]);
-    expect(activeSince("2026-01-06", path)).toEqual([]);
-    expect(lastRun("missing", path)).toBeNull();
+      expect(turn(automatic)).toBe("2026-01-01");
+    expect(turn({ createdBy: "user", text: "Next" })).toBe("2026-01-05");
+    expect(endedSince("2026-01-05", path)).toEqual([
+      { thread: "demo", until: "2026-01-05T01" },
+    ]);
   } finally {
     db.close();
     rmSync(dir, { recursive: true });
