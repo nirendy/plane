@@ -52,7 +52,7 @@ export function gaps(s: Session, heard: Heard | null, work: Handoff[]): Gap[] {
       ? [
           {
             key: `turn:${heard.id}`,
-            line: `Nothing was marked since the user's last message. The path still says "${now.question}" (${now.id}). Changed topic? Mark it. Same topic? plane stay`,
+            line: `Nothing was marked since the user's last message. The path still says "${now.question}" (${now.id}). Changed topic? Mark it. Does your last reply leave something for the user to do or decide? plane handoff ID user "what". Otherwise, same topic? plane stay`,
           },
         ]
       : []),

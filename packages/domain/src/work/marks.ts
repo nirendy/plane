@@ -152,6 +152,11 @@ export function mark(s: Session, m: Mark, now: Moment): Session {
         throw Error(
           `Still open under it: ${below.map((t) => t.id).join(", ")}. Settle each, or add --all.`,
         );
+      const held = below.filter((t) => s.routes?.[t.id]?.owner === "user");
+      if (held.length)
+        throw Error(
+          `Still waiting for the user: ${held.map((t) => `${t.id} (${t.next})`).join(", ")}. Leave ${topic.id} open, or settle these by name once the user has done it.`,
+        );
       const ids = [...below.map((t) => t.id), topic.id];
       if (closing)
         for (const id of ids) {

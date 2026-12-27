@@ -25,6 +25,7 @@ plane return [ID]
 plane handoff [ID] user "what they must decide"
 plane handoff [ID] THREAD "what to bring back"
 plane stay
+Close only what needs nothing more from anyone. A pull request to merge, a review or a question for the user is not closed: hand it to them.
 Without an ID, a command acts on the current topic. Run plane to see the IDs.`;
 
 export function marks(

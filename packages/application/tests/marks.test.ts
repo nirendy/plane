@@ -155,3 +155,20 @@ test("A conversation without a path was never checked → ask once to start one,
     topics: [{ next: "Choose red or blue." }],
   });
 });
+
+test("Closing a parent also closed a merge the user still had to do → keep it until they did it", () => {
+  const { save, get } = setup();
+  save({ type: "open", question: "Main" });
+  save({ type: "open", question: "Track updates" });
+  save({ type: "open", question: "Remove old tools" });
+  save({ type: "handoff", to: "user", bring: "Merge pull request 8." });
+  for (const type of ["close", "park"] as const)
+    expect(() =>
+      save(
+        type === "close"
+          ? { type, id: "track-updates", outcome: "Installed", all: true }
+          : { type, id: "track-updates", until: "Later", all: true },
+      ),
+    ).toThrow("remove-old-tools (Merge pull request 8.)");
+  expect(get().topics.every((t) => t.state === "open")).toBe(true);
+});
