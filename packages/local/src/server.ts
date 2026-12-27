@@ -9,8 +9,7 @@ import {
   publishRequest,
 } from "@plane/protocol";
 import { readTurns } from "./adapters/t3/turns";
-import { anchors } from "./adapters/t3/anchors";
-import { focusHistory, openStore, sqliteSessions } from "./adapters/sqlite";
+import { openStore, sqliteSessions } from "./adapters/sqlite";
 import { activity } from "./adapters/t3/activity";
 import type { Database } from "bun:sqlite";
 import {
@@ -30,7 +29,6 @@ export type LocalOptions = {
   readActivity: ActivityReader;
   assets?: Assets;
   transcript?: TranscriptReader;
-  resolveAnchors?: typeof anchors;
 };
 export function serve({
   port,
@@ -39,7 +37,6 @@ export function serve({
   readActivity,
   assets,
   transcript,
-  resolveAnchors = anchors,
 }: LocalOptions) {
   const clients = new Set<ReadableStreamDefaultController<string>>();
   const repository = sqliteSessions(db);
@@ -113,16 +110,6 @@ export function serve({
           : failure("No linked map for this thread.", 404);
       }
       const params = new URL(req.url).searchParams;
-      if (path === "/api/anchors") {
-        const s = repository.latest(params.get("session") ?? "");
-        if (!s?.threadId) return failure("Choose a linked map.", 404);
-        try {
-          const runs = resolveAnchors(s.threadId, focusHistory(db, s.id));
-          return Response.json({ revision: s.revision, runs }, { headers });
-        } catch {
-          return failure("T3 context index unavailable.", 503);
-        }
-      }
       if (path === "/api/turns") {
         try {
           const page = app.turns(

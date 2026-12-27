@@ -7,7 +7,6 @@
         "tools/regressions/replay.ts",
         "tools/projections/workspaces.ts",
         "tools/projections/interfaces.ts",
-        "tools/projections/anchors.ts",
         "tools/projections/sequence.ts"
       ],
       "project": ["tools/**/*.ts"],
