@@ -20,16 +20,20 @@ function setup() {
   let locked = false;
   const readings = new Map<string, string>();
   const reads: string[] = [];
-  const path = paths({
-    sessions: () => (saved ? [saved] : []),
-    latest: () => saved,
-    write: (s) => {
-      if (locked) throw Error("database is locked");
-      saved = s;
+  const path = paths(
+    {
+      sessions: () => (saved ? [saved] : []),
+      latest: () => saved,
+      write: (s) => {
+        if (locked) throw Error("database is locked");
+        saved = s;
+      },
+      undo: () => undefined,
+      changes: () => [],
     },
-    undo: () => undefined,
-    changes: () => [],
-  });
+    (threads) =>
+      threads.map((thread) => ({ thread, title: thread, running: false })),
+  );
   return {
     save: (m: Mark, second = 0, heard = 0) =>
       path.save("main", m, { at: at(second), heard: at(heard) }),
@@ -123,7 +127,7 @@ test("A topic was printed under the wrong parent, so the model misread the path 
   const { save, get } = setup();
   for (const m of [open("root"), open("a"), open("b"), open("a1", "a")])
     save(m);
-  expect(outline(get()).map((line) => line.split(" | ")[0])).toEqual([
+  expect(outline(get(), []).map((line) => line.split(" | ")[0])).toEqual([
     "root",
     "  a",
     "    a1",

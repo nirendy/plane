@@ -16,7 +16,8 @@ export type Mark =
   | { type: "handoff"; id: string; bring: string }
   | { type: "delegate"; id: string; thread: string; bring: string }
   | { type: "project"; name: string };
-export type Moment = { at: string; heard: string | null };
+export type Helper = { thread: string; title: string; running: boolean };
+export type Moment = { at: string; heard: string | null; helpers: Helper[] };
 export class Refusal extends Error {}
 
 export function start(
@@ -38,6 +39,8 @@ export function mark(s: Session, m: Mark, now: Moment): Session {
       return open(s, m, now);
     case "close": {
       const outcome = said(m.outcome);
+      const busy = helping(s, m.id, now.helpers).find((h) => h.running);
+      if (busy) throw new Refusal(`"${busy.title}" still works on ${m.id}.`);
       return settle(s, m.id, "resolved", `[close] ${outcome}`, "", now);
     }
     case "park": {
@@ -56,6 +59,8 @@ export function mark(s: Session, m: Mark, now: Moment): Session {
     }
     case "delegate": {
       const topic = answered(s, branch(s, m.id), now);
+      if (!now.helpers.some((h) => h.thread === m.thread))
+        throw new Refusal(`No conversation ${m.thread} on this computer.`);
       const next = save(s, now, {
         topic: { ...topic, next: said(m.bring) },
         text: `[handoff] ${m.thread}: ${said(m.bring)}`,
@@ -85,6 +90,11 @@ export function mark(s: Session, m: Mark, now: Moment): Session {
 function trail(s: Session, id: string): Topic[] {
   const topic = find(s, id);
   return [topic, ...(topic.parent ? trail(s, topic.parent) : [])];
+}
+
+export function helping(s: Session, id: string, helpers: Helper[]) {
+  const threads = s.control?.owners[id] ?? [];
+  return helpers.filter((h) => threads.includes(h.thread));
 }
 
 function open(s: Session, m: Extract<Mark, { type: "open" }>, now: Moment) {
@@ -136,6 +146,9 @@ function settle(
 
 function reopen(s: Session, id: string, now: Moment): Session {
   const settled = trail(s, id).filter((t) => t.state !== "open");
+  const parked = settled.find((t) => parkedByUser(s, t));
+  if (parked)
+    throw new Refusal(`The user parked ${parked.id}. Ask before reopening it.`);
   const opened = settled.reduce(
     (path, topic) =>
       save(path, now, {
@@ -191,6 +204,11 @@ function answered(s: Session, topic: Topic, now: Moment) {
       `${topic.id} waits for the user, who has not replied yet.`,
     );
   return topic;
+}
+
+function parkedByUser(s: Session, topic: Topic) {
+  const last = s.history.findLast((h) => h.topic === topic.id);
+  return topic.state === "parked" && last?.who === "user";
 }
 
 function branch(s: Session, id: string) {

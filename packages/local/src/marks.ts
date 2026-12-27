@@ -3,14 +3,20 @@ import { pathReader } from "@plane/application/reader";
 import { smallModel } from "./adapters/codex";
 import { knownProjects } from "./adapters/projects";
 import { openStore, readingLog, sqliteSessions } from "./adapters/sqlite";
-import { endedSince, lastHeard, saidAfter } from "./adapters/t3/runs";
+import {
+  endedSince,
+  findHelpers,
+  lastHeard,
+  saidAfter,
+} from "./adapters/t3/runs";
 
 const day = 86_400_000;
 
 export function localPath(thread: string) {
-  const path = paths(sqliteSessions(openStore()));
+  const path = paths(sqliteSessions(openStore()), findHelpers);
   return {
     session: () => path.at(thread),
+    helpers: path.helpers,
     save(m: Mark) {
       const at = new Date().toISOString();
       return path.save(thread, m, {
@@ -24,7 +30,7 @@ export function localPath(thread: string) {
 export async function watch() {
   const db = openStore();
   const follow = pathReader({
-    path: paths(sqliteSessions(db)),
+    path: paths(sqliteSessions(db), findHelpers),
     heard: lastHeard,
     said: saidAfter,
     ask: smallModel,

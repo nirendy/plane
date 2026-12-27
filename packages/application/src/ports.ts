@@ -1,3 +1,4 @@
+import type { Helper } from "@plane/domain/marks";
 import type { Session, MapResult } from "@plane/domain/session";
 export interface SessionStore {
   sessions(this: void): Session[];
@@ -41,6 +42,7 @@ export type TranscriptReader = (
   before: string | null;
 };
 export type EndedTurn = { thread: string; until: string };
+export type HelperReader = (threads: string[]) => Helper[];
 export type LastHeard = (turn: EndedTurn) => string | null;
 export interface ReadingLog {
   until(this: void, thread: string): string;

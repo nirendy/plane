@@ -27,7 +27,9 @@ try {
     const path = localPath(thread);
     const s = verb ? path.save(parse(path.session())) : path.session();
     console.log(
-      s ? `Project: ${s.group || "none"}\n${outline(s).join("\n")}` : usage,
+      s
+        ? `Project: ${s.group || "none"}\n${outline(s, path.helpers(s)).join("\n")}`
+        : usage,
     );
   }
 } catch (e) {

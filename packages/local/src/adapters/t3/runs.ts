@@ -1,5 +1,6 @@
 import { Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
+import type { Helper } from "@plane/application/marks";
 import type { EndedTurn, Said } from "@plane/application/ports";
 import { statePath } from "./activity";
 
@@ -21,6 +22,25 @@ export function lastHeard(
       )
       .get(thread, until);
     return last?.at ?? null;
+  } finally {
+    db.close();
+  }
+}
+
+export function findHelpers(threads: string[], path = statePath()): Helper[] {
+  const db = new Database(path, { readonly: true });
+  try {
+    return db
+      .query<{ thread: string; title: string; end: string | null }, [string]>(
+        `SELECT t.thread_id thread, t.title title, (
+        SELECT r.completed_at FROM orchestration_v2_projection_runs r
+        WHERE r.thread_id=t.thread_id ORDER BY r.ordinal DESC LIMIT 1) "end"
+      FROM orchestration_v2_projection_threads t
+      WHERE t.deleted_at IS NULL
+        AND t.thread_id IN (SELECT value FROM json_each(?))`,
+      )
+      .all(JSON.stringify(threads))
+      .map(({ thread, title, end }) => ({ thread, title, running: !end }));
   } finally {
     db.close();
   }
