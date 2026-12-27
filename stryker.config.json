@@ -3,7 +3,7 @@
   "mutate": ["packages/domain/src/**/*.ts"],
   "testRunner": "command",
   "commandRunner": {
-    "command": "bun test ./packages/domain/tests ./packages/application/tests"
+    "command": "bun test ./packages/application/tests ./packages/local/tests"
   },
   "coverageAnalysis": "off",
   "checkers": ["typescript"],

@@ -2,14 +2,14 @@
   "workspaces": {
     ".": {
       "entry": [
-        "tests/**/*.test.ts",
         "tools/projections/extract.ts",
         "tools/projections/tests.ts",
         "tools/regressions/replay.ts",
         "tools/projections/workspaces.ts",
-        "tools/projections/interfaces.ts"
+        "tools/projections/interfaces.ts",
+        "tools/projections/sequence.ts"
       ],
-      "project": ["tools/**/*.ts", "tests/**/*.ts"],
+      "project": ["tools/**/*.ts"],
       "ignoreBinaries": ["projections", "go", "uvx"]
     },
     "apps/server": { "entry": ["src/server.ts"] },

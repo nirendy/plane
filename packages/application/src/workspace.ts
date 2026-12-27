@@ -1,17 +1,9 @@
+import { sessionQueries } from "./coordination/queries";
 import { recipient, savedChange } from "./coordination/notifications";
 import { delivery } from "./coordination/delivery";
 import { reconcileInbox } from "@plane/domain/decisions";
-import {
-  continuation,
-  transition,
-  interrupt,
-} from "@plane/domain/continuation";
-import {
-  acknowledge,
-  amend,
-  context,
-  controls,
-} from "./coordination/checkpoints";
+import { transition, interrupt } from "@plane/domain/continuation";
+import { acknowledge, amend, controls } from "./coordination/checkpoints";
 import type { Signal, Checkpoint } from "@plane/domain/session";
 import type {
   SessionStore,
@@ -28,18 +20,15 @@ import type { Session, Action } from "@plane/domain/session";
 import type { MapResult } from "@plane/domain/session";
 
 type Change = { sessionId?: string; revision?: number; action: Action };
+export type ConversationPorts = {
+  threads: SessionDiscovery;
+  ask: ReplyRequester;
+  signal: NotificationDelivery;
+};
 export class Conflict extends Error {}
 export function workspace(
   storePort: SessionStore,
-  {
-    threads: discover,
-    ask: request,
-    signal: send,
-  }: {
-    threads: SessionDiscovery;
-    ask: ReplyRequester;
-    signal: NotificationDelivery;
-  },
+  { threads: discover, ask: request, signal: send }: ConversationPorts,
   notify: () => void,
   readActivity: ActivityReader = () => null,
   transcript?: TranscriptReader,
@@ -58,18 +47,11 @@ export function workspace(
     return session;
   }
 
-  function childSnapshot(id: string) {
-    const family = readActivity([id]);
-    if (!family?.some((row) => row.id === id)) return null;
-    return family
-      .filter((row) => row.id !== id && row.status !== "completed")
-      .map((row) => ({
-        id: row.id,
-        parent: row.parent ?? null,
-        title: row.title || row.id,
-        status: row.status || "unknown",
-      }));
-  }
+  const { childSnapshot, read, turns } = sessionQueries(
+    storePort,
+    readActivity,
+    transcript,
+  );
   function store(s: Session, undo?: Session) {
     const previous = storePort.latest(s.id);
     const d = s.delivery;
@@ -481,49 +463,8 @@ export function workspace(
     return store({ ...updated, error: "" });
   }
   return {
-    turns(session: string, before: string | null) {
-      const id = storePort.latest(session)?.threadId;
-      if (!id) return null;
-      if (!transcript) throw Error("Transcript unavailable.");
-      return transcript(id, before);
-    },
-    read(params: URLSearchParams): Record<string, unknown> {
-      if (params.has("continuation")) {
-        const token = params.get("continuation");
-        return continuation(
-          sessions().find((row) => row.followUp?.token === token),
-        );
-      }
-      const s = sessions().find(
-        (s) =>
-          s.id === params.get("session") ||
-          (s.threadId && s.threadId === params.get("thread")),
-      );
-      if (!s) throw Error("Unknown session.");
-      const out = context(s, params);
-      if (s.control?.mode === "pausing" && s.threadId)
-        out.pendingChildren = childSnapshot(s.threadId);
-      if (params.has("since")) {
-        const since = Number(params.get("since"));
-        if (!Number.isSafeInteger(since) || since < 0 || since > s.revision)
-          throw Error("Invalid revision");
-        const changes = storePort.changes(s.id, since);
-        const topic = params.get("topic");
-        const page = changes.slice(0, 20);
-        out.changes = topic
-          ? page
-              .filter((row) => row.topic === topic)
-              .map((row) => ({
-                ...row,
-                topics: row.topics.filter((id) => id === topic),
-              }))
-          : page;
-        out.through = page.at(-1)?.revision ?? since;
-        out.more = changes.length > 20;
-        out.reset = since < s.revision && changes[0]?.revision !== since + 1;
-      }
-      return out;
-    },
+    turns,
+    read,
     advance,
     change,
     publish,

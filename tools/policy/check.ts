@@ -8,7 +8,10 @@ const git = (...args: string[]) =>
 const files = git("ls-files", "-z").split("\0").filter(Boolean);
 const read = (path: string) =>
   staged ? git("show", ":" + path) : readFileSync(path, "utf8");
+const renderer = ".github/projections/plane-sequence/renderer/";
 const allowed = [
+  /^\.github\/projections\/plane-sequence\/renderer\/(renderer\.json|index\.html|THIRD_PARTY_NOTICES\.txt)$/,
+  /^\.(prettierignore|gitattributes)$/,
   /^(knip\.json|package\.json|tsconfig(\.base)?\.json|\.oxlintrc\.json|\.dependency-cruiser\.json|stryker\.config\.json|bun\.lock|\.editorconfig|\.gitignore|\.projections-bookmarks\.json|\.githooks\/pre-commit)$/,
   /^\.github\/(renovate\.json|zizmor\.yml|workflows\/[\w-]+\.ya?ml)$/,
   /^\.github\/projections\/[\w-]+\/(projection\.json|rules(\.test)?\.yaml)$/,
@@ -16,7 +19,7 @@ const allowed = [
   /^apps\/(cli\/src\/agent\.ts|server\/src\/server\.ts|web\/(src\/index\.html|playwright\.config\.ts|tests\/[\w-]+\.test\.ts))$/,
   /^packages\/(domain|application|protocol|local|ui|agent-client)\/(src|tests)\/([\w-]+\/)*[\w.-]+\.ts$/,
   /^packages\/local\/src\/adapters\/t3\/(output|reply)\.json$/,
-  /^packages\/ui\/(src\/browser\/(app\.css|tsconfig\.json)|tests\/fixtures\/path-v1\.json)$/,
+  /^packages\/ui\/(src\/browser\/(app\.css|tsconfig\.json))$/,
   /^tools\/(analysis|policy|projections|performance|regressions)\/[\w-]+\.ts$/,
   /^tests\/integration\/[\w.-]+\.ts$/,
 ];
@@ -24,7 +27,9 @@ const errors = [];
 for (const path of files) {
   if (
     (path.endsWith(".css") && read(path).includes("/*")) ||
-    (path.endsWith(".html") && read(path).includes("<!--"))
+    (!path.startsWith(renderer) &&
+      path.endsWith(".html") &&
+      read(path).includes("<!--"))
   )
     errors.push(`${path}: avoid comments`);
   if (!allowed.some((pattern) => pattern.test(path)))
@@ -69,9 +74,9 @@ for (const path of files.filter((path) => /\.[cm]?[jt]s$/.test(path))) {
   if (path.endsWith(".test.ts")) {
     const cases = [...testCases(ts, file)];
     if (!cases.length) errors.push(`${path}: no discoverable test cases`);
-    for (const { what, why } of cases)
-      if (!what.trim() || !why.trim())
-        errors.push(`${path}: name the test “behavior — why it matters”`);
+    for (const { failure, correction, legacy } of cases)
+      if (legacy || !failure.trim() || !correction.trim())
+        errors.push(`${path}: name the test “observed failure → correction”`);
   }
   if (parseError(file)) errors.push(`${path}: parse error`);
   for (const node of walk(file)) {

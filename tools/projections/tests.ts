@@ -28,12 +28,15 @@ for (const path of paths.filter((path) =>
     .replace(/(^|\/)tests\//, "$1")
     .slice(0, -8);
   graph.add(suite, "table", suite, path);
-  for (const { what, why, node } of testCases(ts, file)) {
-    const key = `${suite}::${what}`;
-    if (graph.entities.has(key)) throw Error(`${path}: duplicate test ${what}`);
-    graph.add(key, "column", what, node, {
-      type: why || "Reason not recorded in this revision",
-      why,
+  for (const { failure, correction, legacy, node } of testCases(ts, file)) {
+    const key = `${suite}::${failure}`;
+    if (graph.entities.has(key))
+      throw Error(`${path}: duplicate test ${failure}`);
+    graph.add(key, "column", failure, node, {
+      type: legacy
+        ? `Legacy rationale: ${correction || "unrecorded"}`
+        : correction,
+      ...(legacy ? { legacy: true } : { failure, correction }),
       scope: suite.split("/")[0],
     });
     graph.link(suite, key, "contains", node);

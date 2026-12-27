@@ -7,8 +7,6 @@
       "devDependencies": {
         "@plane/application": "workspace:*",
         "@plane/domain": "workspace:*",
-        "@plane/local": "workspace:*",
-        "@plane/protocol": "workspace:*",
         "@plane/ui": "workspace:*",
         "@stryker-mutator/core": "10.2.0",
         "@stryker-mutator/typescript-checker": "10.2.0",
