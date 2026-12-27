@@ -14,6 +14,7 @@ export type Mark =
   | { type: "park"; id: string; until: string }
   | { type: "return"; id: string }
   | { type: "handoff"; id: string; bring: string }
+  | { type: "delegate"; id: string; thread: string; bring: string }
   | { type: "project"; name: string };
 export type Moment = { at: string; heard: string | null };
 export class Refusal extends Error {}
@@ -52,6 +53,23 @@ export function mark(s: Session, m: Mark, now: Moment): Session {
         text: `[handoff] user: ${said(m.bring)}`,
         route: { owner: "user", asked: now.at },
       });
+    }
+    case "delegate": {
+      const topic = answered(s, branch(s, m.id), now);
+      const next = save(s, now, {
+        topic: { ...topic, next: said(m.bring) },
+        text: `[handoff] ${m.thread}: ${said(m.bring)}`,
+        route: { owner: "agent" },
+      });
+      const control = s.control ?? { mode: "open", signals: [], owners: {} };
+      return {
+        ...next,
+        focus: s.focus === topic.id ? above(s, topic).id : s.focus,
+        control: {
+          ...control,
+          owners: { ...control.owners, [topic.id]: [m.thread] },
+        },
+      };
     }
     case "project": {
       const name = said(m.name);
