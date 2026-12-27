@@ -41,13 +41,10 @@ export type TranscriptReader = (
   before: string | null;
 };
 export type ThreadRun = {
-  id: string;
   title: string;
   status: string;
-  at: string;
   end: string | null;
-  person: boolean;
-  heard: string | null;
+  heard: { id: string; at: string } | null;
 };
 export type ThreadReader = (id: string) => ThreadRun | null;
 export interface CheckLog {

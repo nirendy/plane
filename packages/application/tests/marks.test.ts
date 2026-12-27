@@ -10,13 +10,10 @@ function setup() {
   const at = (m: number) => new Date(Date.UTC(2026, 0, 1, 0, m)).toISOString();
   const run = (id: string, change: Partial<ThreadRun> = {}) =>
     runs.set(id, {
-      id: `${id}-1`,
       title: id,
       status: "completed",
-      at: at(0),
       end: at(1),
-      person: true,
-      heard: at(0),
+      heard: { id: "one", at: at(0) },
       ...change,
     });
   const path = marks(
@@ -96,7 +93,7 @@ test("The agent settled a decision before the user replied → wait for a later 
   const close = () =>
     save({ type: "close", id: "pick-a-color", outcome: "Red" });
   expect(close).toThrow("not replied");
-  run("main", { heard: at(6) });
+  run("main", { heard: { id: "two", at: at(6) } });
   expect(close().focus).toBe("root");
 });
 
@@ -104,7 +101,7 @@ test("A turn ended with no mark or used an unread result → ask once, and never
   const { save, run, time, at, sent, check } = setup();
   run("main");
   save({ type: "open", question: "Main" });
-  run("main", { id: "two", at: at(2), end: at(3) });
+  run("main", { heard: { id: "two", at: at(2) }, end: at(3) });
   time(4);
   await check(false);
   expect(sent).toEqual([]);
@@ -112,7 +109,7 @@ test("A turn ended with no mark or used an unread result → ask once, and never
   await check();
   expect(sent).toHaveLength(1);
   expect(sent[0]).toContain("Nothing was marked");
-  run("main", { id: "reminder", at: at(4), end: at(5), person: false });
+  run("main", { heard: { id: "two", at: at(2) }, end: at(5) });
   time(6);
   await check();
   expect(sent).toHaveLength(1);
@@ -124,12 +121,12 @@ test("A turn ended with no mark or used an unread result → ask once, and never
     save({ type: "close", id: "review-it", outcome: "Fine" }),
   ).toThrow("still running");
   run("helper", { end: at(7) });
-  run("main", { id: "three", at: at(6), end: at(7) });
+  run("main", { heard: { id: "two", at: at(2) }, end: at(7) });
   time(8);
   await check();
   expect(sent[1]).toContain('"helper" finished');
   save({ type: "close", id: "review-it", outcome: "Fixed both findings" });
-  run("main", { id: "four", at: at(8), end: at(9) });
+  run("main", { heard: { id: "two", at: at(2) }, end: at(9) });
   time(10);
   await check();
   expect(sent).toHaveLength(2);

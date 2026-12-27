@@ -52,7 +52,7 @@ export function marks(
       const next = reconcileInbox(
         mark(s, m, {
           at: clock(),
-          lastHeard: read(thread)?.heard,
+          lastHeard: read(thread)?.heard?.at,
           running: handoffs(s).flatMap((w) => (w.ended ? [] : [w.id])),
         }),
         s,
@@ -84,7 +84,7 @@ export function marks(
         const age = Date.parse(clock()) - Date.parse(run.end);
         if (age < settle || age > recent) continue;
         if (s.control && s.control.mode !== "open") continue;
-        const found = gaps(s, run, handoffs(s))
+        const found = gaps(s, run.heard, handoffs(s))
           .filter((gap) => !log.asked(s.id, gap.key))
           .slice(0, 4);
         if (!found.length) continue;

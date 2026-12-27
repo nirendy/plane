@@ -2,7 +2,7 @@ import type { Session } from "../session";
 import { inherited } from "./goals";
 import { openBelow } from "./marks";
 
-export type Turn = { id: string; at: string; person: boolean };
+export type Heard = { id: string; at: string };
 export type Handoff = { id: string; title: string; ended: string | null };
 export type Gap = { key: string; line: string };
 
@@ -31,15 +31,17 @@ export function returned(s: Session, work: Handoff[]) {
   });
 }
 
-export function gaps(s: Session, turn: Turn, work: Handoff[]): Gap[] {
+export function gaps(s: Session, heard: Heard | null, work: Handoff[]): Gap[] {
   const now = s.topics.find((t) => t.id === s.focus) ?? s.topics[0];
-  const marked = s.history.some((h) => h.who === "agent" && h.at >= turn.at);
+  const marked = s.history.some(
+    (h) => h.who === "agent" && h.at >= (heard?.at ?? ""),
+  );
   return [
-    ...(turn.person && !marked
+    ...(heard && !marked
       ? [
           {
-            key: `turn:${turn.id}`,
-            line: `Nothing was marked in that turn. The path still says "${now.question}" (${now.id}). Changed topic? Mark it. Same topic? plane stay`,
+            key: `turn:${heard.id}`,
+            line: `Nothing was marked since the user's last message. The path still says "${now.question}" (${now.id}). Changed topic? Mark it. Same topic? plane stay`,
           },
         ]
       : []),

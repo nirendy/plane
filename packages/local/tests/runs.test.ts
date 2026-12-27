@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { lastRun } from "../src/adapters/t3/runs";
 
-test("Automatic prompts and local commands looked like the user → only a written message counts", () => {
+test("A later automatic turn hid the user's message → keep the last one they wrote", () => {
   const dir = mkdtempSync(join(tmpdir(), "plane-runs-"));
   const path = join(dir, "t3.sqlite");
   const db = new Database(path);
@@ -44,21 +44,20 @@ test("Automatic prompts and local commands looked like the user → only a writt
     return lastRun("demo", path);
   }
   try {
-    expect(turn({ createdBy: "user", text: "Which one?" })).toMatchObject({
-      id: "r1",
+    const heard = { id: "r1", at: "2026-01-01" };
+    expect(turn({ createdBy: "user", text: "Which one?" })).toEqual({
       title: "Demo",
-      person: true,
-      heard: "2026-01-01",
+      status: "completed",
+      end: "2026-01-01T01",
+      heard,
     });
-    expect(turn({ createdBy: "agent", text: "Plane check" })).toMatchObject({
-      id: "r2",
-      person: false,
-      heard: "2026-01-01",
-    });
-    expect(turn({ createdBy: "user", text: " /compact" })?.person).toBe(false);
-    expect(
-      turn({ createdBy: "user", text: "Daily", scheduledTaskId: "t" })?.person,
-    ).toBe(false);
+    for (const automatic of [
+      { createdBy: "agent", text: "Plane check" },
+      { createdBy: "user", text: " /compact" },
+      { createdBy: "user", text: "Daily", scheduledTaskId: "t" },
+    ])
+      expect(turn(automatic)?.heard).toEqual(heard);
+    expect(turn({ createdBy: "user", text: "Next" })?.heard?.id).toBe("r5");
     expect(lastRun("missing", path)).toBeNull();
   } finally {
     db.close();
