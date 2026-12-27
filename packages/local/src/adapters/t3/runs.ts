@@ -37,14 +37,14 @@ export function lastRun(thread: string, path = statePath()): ThreadRun | null {
   }
 }
 
-export function finishedSince(since: string, path = statePath()): string[] {
+export function activeSince(since: string, path = statePath()): string[] {
   if (!existsSync(path)) return [];
   const db = new Database(path, { readonly: true });
   try {
     return db
       .query<{ id: string }, [string]>(
-        `SELECT DISTINCT thread_id id FROM orchestration_v2_projection_runs
-      WHERE completed_at>=?`,
+        `SELECT thread_id id FROM orchestration_v2_projection_threads
+      WHERE deleted_at IS NULL AND archived_at IS NULL AND updated_at>=?`,
       )
       .all(since)
       .map((r) => r.id);
