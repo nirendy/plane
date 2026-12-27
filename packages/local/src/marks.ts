@@ -1,4 +1,4 @@
-import { paths } from "@plane/application/marks";
+import { paths, type Mark } from "@plane/application/marks";
 import { pathReader } from "@plane/application/reader";
 import { smallModel } from "./adapters/codex";
 import { knownProjects } from "./adapters/projects";
@@ -7,8 +7,19 @@ import { endedSince, lastHeard, saidAfter } from "./adapters/t3/runs";
 
 const day = 86_400_000;
 
-export const savedPath = (thread: string) =>
-  paths(sqliteSessions(openStore())).at(thread);
+export function localPath(thread: string) {
+  const path = paths(sqliteSessions(openStore()));
+  return {
+    session: () => path.at(thread),
+    save(m: Mark) {
+      const at = new Date().toISOString();
+      return path.save(thread, m, {
+        at,
+        heard: lastHeard({ thread, until: at }),
+      });
+    },
+  };
+}
 
 export async function watch() {
   const db = openStore();

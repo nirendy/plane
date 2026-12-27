@@ -30,6 +30,7 @@
       "dependencies": {
         "@plane/agent-client": "workspace:*",
         "@plane/application": "workspace:*",
+        "@plane/domain": "workspace:*",
         "@plane/local": "workspace:*",
       },
     },
