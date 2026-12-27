@@ -1,0 +1,19 @@
+{
+  "id": "plane-anchors",
+  "title": "Plane \u00b7 A train trip, a bike detour and a return",
+  "extractor": {
+    "command": ["bun", "tools/projections/anchors.ts"],
+    "sources": [
+      "tools/analysis/source.ts",
+      "tools/projections/graph.ts",
+      "tools/projections/anchors.ts"
+    ]
+  },
+  "renderer": {
+    "bundle": ".github/projections/plane-sequence/renderer"
+  },
+  "execution": {
+    "determinism": "pure",
+    "scope": ["packages/local/src", "packages/local/tests/anchors.test.ts"]
+  }
+}

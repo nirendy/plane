@@ -124,3 +124,13 @@ export function sqliteSessions(db: Database): SessionStore {
     },
   };
 }
+
+export function focusHistory(db: Database, id: string) {
+  return db
+    .query(
+      `SELECT revision, json_extract(event,'$.focusChange.at') AS at,
+    json_extract(event,'$.focusChange.topic') AS topic FROM changes
+    WHERE session=? AND json_type(event,'$.focusChange')='object' ORDER BY revision`,
+    )
+    .all(id) as { revision: number; at: number; topic: string }[];
+}
