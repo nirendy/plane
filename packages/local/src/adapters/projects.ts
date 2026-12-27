@@ -1,15 +1,11 @@
-export async function knownProjects(command = process.env.PLANE_PROJECTS) {
-  if (!command) return [];
-  const run = Bun.spawn(["sh", "-c", command], {
-    stdin: "ignore",
-    stdout: "pipe",
-    stderr: "ignore",
-    timeout: 20_000,
-  });
-  const [text] = await Promise.all([
-    new Response(run.stdout).text(),
-    run.exited,
-  ]);
+import { command, inTemporaryFolder } from "./command";
+
+export async function knownProjects() {
+  const list = process.env.PLANE_PROJECTS;
+  if (!list) return [];
+  const text = await inTemporaryFolder((dir) =>
+    command(["sh", "-c", list], { dir, timeout: 20_000 }),
+  );
   return text
     .split("\n")
     .map((line) => line.trim())

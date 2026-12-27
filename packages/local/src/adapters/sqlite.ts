@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import type { Session } from "@plane/domain/session";
-import type { CheckLog, SessionStore } from "@plane/application/ports";
+import type { ReadingLog, SessionStore } from "@plane/application/ports";
 
 export function openStore() {
   process.umask(0o077);
@@ -13,24 +13,20 @@ export function openStore() {
   return db;
 }
 
-export function checkLog(db: Database): CheckLog {
+export function readingLog(db: Database): ReadingLog {
   db.run(
-    "CREATE TABLE IF NOT EXISTS checks(session TEXT,gap TEXT,at TEXT,PRIMARY KEY(session,gap))",
+    "CREATE TABLE IF NOT EXISTS readings(thread TEXT PRIMARY KEY,until TEXT NOT NULL)",
   );
   return {
-    asked: (session, gap) =>
-      Boolean(
-        db
-          .query("SELECT 1 FROM checks WHERE session=? AND gap=?")
-          .get(session, gap),
-      ),
-    add(session, gaps) {
-      for (const gap of gaps)
-        db.run("INSERT OR REPLACE INTO checks VALUES(?,?,?)", [
-          session,
-          gap,
-          new Date().toISOString(),
-        ]);
+    until: (thread) =>
+      db
+        .query<
+          { until: string },
+          [string]
+        >("SELECT until FROM readings WHERE thread=?")
+        .get(thread)?.until ?? "",
+    save: (thread, until) => {
+      db.run("INSERT OR REPLACE INTO readings VALUES(?,?)", [thread, until]);
     },
   };
 }
@@ -89,7 +85,7 @@ export function sqliteSessions(db: Database): SessionStore {
         revision: s.revision,
         topics: changed,
         ...(!prev || prev.focus !== s.focus || prev.threadId !== s.threadId
-          ? { focusChange: { at: Date.now(), topic: s.focus } }
+          ? { focusChange: { at: Date.parse(event.at), topic: s.focus } }
           : {}),
       }),
     ]);

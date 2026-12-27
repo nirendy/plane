@@ -15,6 +15,7 @@ export type Route = {
   owner: "user" | "agent" | "none";
   revisit: string;
   reason: string;
+  asked?: string;
 };
 export type Goal = {
   destination: string;

@@ -1,188 +1,130 @@
 import { expect, test } from "bun:test";
+import type { Mark } from "@plane/domain/marks";
 import type { Session } from "@plane/domain/session";
 import type { ThreadRun } from "../src/ports";
-import { marks } from "../src/coordination/marks";
+import { paths } from "../src/coordination/marks";
+import { pathReader } from "../src/coordination/reader";
+
+const at = (second: number) =>
+  new Date(Date.UTC(2026, 0, 1, 0, 0, second)).toISOString();
+const open = (id: string, under = "root"): Mark => ({
+  type: "open",
+  id,
+  question: `Which ${id}?`,
+  under,
+  detour: false,
+});
 
 function setup() {
-  let saved: Session[] = [];
-  let minute = 0;
-  const runs = new Map<string, ThreadRun>();
-  const at = (m: number) => new Date(Date.UTC(2026, 0, 1, 0, m)).toISOString();
-  const run = (id: string, change: Partial<ThreadRun> = {}) =>
-    runs.set(id, {
-      title: id,
-      status: "completed",
-      end: at(1),
-      heard: { id: "one", at: at(0), count: 1 },
-      ...change,
-    });
-  const path = marks(
-    {
-      sessions: () => saved,
-      latest: (id) => saved.find((s) => s.id === id),
-      write: (s) => {
-        saved = [s, ...saved.filter((old) => old.id !== s.id)];
-      },
-      undo: () => undefined,
-      changes: () => [],
-    },
-    (id) => runs.get(id) ?? null,
-    () => at(minute),
-  );
-  const asked = new Set<string>();
-  const prompts: string[] = [];
-  const reply = (type: string, change: object = {}) => ({
-    do: type,
-    id: null,
-    text: null,
-    under: null,
-    detour: false,
-    ...change,
+  let saved: Session | undefined;
+  let run: ThreadRun = { status: "completed", end: at(10), heard: at(0) };
+  let now = 30;
+  const heard: string[] = [];
+  const reads: { after: string; until: string }[] = [];
+  const readings = new Map<string, string>();
+  const path = paths({
+    sessions: () => (saved ? [saved] : []),
+    latest: () => saved,
+    write: (s) => (saved = s),
+    undo: () => undefined,
+    changes: () => [],
   });
+  const save = (m: Mark, second = 0) =>
+    path.save("main", m, { at: at(second), heard: run.heard });
+  save(open("root"));
   return {
-    run,
-    at,
-    prompts,
-    path,
-    reply,
-    time: (m: number) => (minute = m),
-    get: () => saved[0],
-    save: (m: Parameters<typeof path.save>[1]) => path.save("main", m),
-    check: (...answer: object[]) =>
-      path.check(
-        ["main"],
-        {
-          asked: (_, key) => asked.has(key),
-          add: (_, keys) => keys.forEach((k) => asked.add(k)),
+    save,
+    reads,
+    heard,
+    get: () => saved!,
+    turn: (change: Partial<ThreadRun>, second: number) => {
+      run = { ...run, ...change };
+      now = second;
+    },
+    follow: (ask: () => unknown) =>
+      pathReader({
+        path,
+        read: () => run,
+        said: (_, after, until) => {
+          reads.push({ after, until });
+          return [{ who: "user", text: "What about the garden?" }];
         },
-        () => [{ who: "user", text: "What about the garden?" }],
-        (prompt) => {
-          prompts.push(prompt);
-          return Promise.resolve({ marks: answer });
+        ask: async (prompt) => {
+          heard.push(prompt);
+          return { marks: ask() };
         },
-        () => Promise.resolve(["Garden / Plants: what grows where"]),
-      ),
+        projects: async () => ["Garden / Plants: what grows where"],
+        log: {
+          until: (thread) => readings.get(thread) ?? "",
+          save: (thread, until) => readings.set(thread, until),
+        },
+        clock: () => Date.parse(at(now)),
+      })("main"),
   };
 }
 
-test("A closed branch hid questions that were still open → settle each one and return to the main path", () => {
-  const { save, get } = setup();
-  save({ type: "open", question: "Which layout?" });
-  save({ type: "open", question: "Try a side idea", detour: true });
-  save({ type: "open", question: "Detail" });
-  expect(get().routes?.detail.scope).toBe("outside");
-  expect(() =>
-    save({ type: "close", id: "try-a-side-idea", outcome: "Rejected" }),
-  ).toThrow("detail");
-  expect(() => save({ type: "close", id: "2", outcome: "Answered" })).toThrow(
-    "Open: try-a-side-idea, detail",
-  );
-  save({ type: "close", outcome: "Answered" });
-  expect(get().focus).toBe("try-a-side-idea");
-  save({ type: "park", id: "try-a-side-idea", until: "After the trial" });
-  expect(get().focus).toBe("root");
-  expect(() => save({ type: "close", id: "root", outcome: "Done" })).toThrow(
-    "belongs to the user",
-  );
-  save({ type: "return", id: "try-a-side-idea" });
-  expect(get().topics.map((t) => t.state)).toEqual([
-    "open",
-    "open",
-    "resolved",
+test("A reply sent while the model was reading was lost, and so were later automatic turns → read every turn once, from where the last reading ended", async () => {
+  const { follow, turn, reads, get } = setup();
+  const refused = await follow(() => {
+    turn({ status: "running", end: null, heard: at(28) }, 36);
+    return [
+      open("hose"),
+      { type: "handoff", id: "hose", bring: "Pick one." },
+      { type: "close", id: "missing", outcome: "Done" },
+      { type: "project", name: "Invented" },
+      { type: "project", name: "Garden / Plants" },
+    ];
+  });
+  expect(refused.join()).toMatch(/Unknown topic: missing.*Invented/);
+  expect(get()).toMatchObject({ focus: "hose", group: "Garden / Plants" });
+
+  turn({ status: "completed", end: at(50) }, 70);
+  await follow(() => [{ type: "close", id: "hose", outcome: "The green one" }]);
+  expect(get().topics[1].state).toBe("resolved");
+
+  turn({ end: at(90) }, 110);
+  await follow(() => []);
+  await follow(() => []);
+  expect(reads).toEqual([
+    { after: "", until: at(10) },
+    { after: at(10), until: at(50) },
+    { after: at(50), until: at(90) },
   ]);
-  expect(get().history.map((h) => h.text)).toContain("[close] Answered");
 });
 
-test("The agent settled a decision before the user replied → wait for a later message", () => {
-  const { save, run, time, at } = setup();
-  run("main");
-  save({ type: "open", question: "Main" });
-  save({ type: "open", question: "Pick a color" });
-  time(5);
-  save({ type: "handoff", id: "pick-a-color", to: "user", bring: "Red?" });
-  const close = () =>
-    save({ type: "close", id: "pick-a-color", outcome: "Red" });
-  expect(close).toThrow("not replied");
-  run("main", { heard: { id: "two", at: at(6), count: 2 } });
-  expect(close().focus).toBe("root");
-});
-
-test("Each check added a message and a turn to the conversation → read an unmarked turn once, outside it", async () => {
-  const { save, run, time, at, prompts, check, get, reply } = setup();
-  run("main");
-  save({ type: "open", question: "Main" });
-  run("main", { heard: { id: "two", at: at(2), count: 2 }, end: at(3) });
-  time(4);
-  const problems = await check(
-    reply("open", { id: "tools", text: "Which hose?", detour: true }),
-    reply("handoff", { id: "tools", text: "Pick one." }),
-    reply("close", { id: "missing", text: "Done" }),
-  );
-  expect(problems).toHaveLength(1);
-  expect(problems[0]).toContain("Unknown topic: missing");
-  expect(prompts[0]).toContain("What about the garden?");
-  expect(get()).toMatchObject({
-    focus: "which-hose",
-    routes: { "which-hose": { scope: "outside", owner: "user" } },
+test("A late answer closed the topic opened meanwhile, and a failed call was never repeated → change nothing and read the turn again", async () => {
+  const { follow, save, get, reads } = setup();
+  save(open("alpha"));
+  await follow(() => {
+    save(open("beta"));
+    return [{ type: "close", id: "alpha", outcome: "Done" }];
   });
-  await check();
-  expect(prompts).toHaveLength(1);
-
-  run("helper", { end: null });
-  save({ type: "open", question: "Review it" });
-  save({ type: "handoff", id: "review-it", to: "helper", bring: "Findings" });
-  expect(() =>
-    save({ type: "close", id: "review-it", outcome: "Fine" }),
-  ).toThrow("still running");
-  run("helper", { end: at(7) });
-  run("main", { heard: { id: "two", at: at(2), count: 2 }, end: at(7) });
-  time(8);
-  await check(reply("close", { id: "review-it", text: "Fixed both findings" }));
-  expect(prompts[1]).toContain('"helper" finished');
-  expect(get().topics.at(-1)?.state).toBe("resolved");
-});
-
-test("A conversation without a path stayed out of every project → start one and join a known project only", async () => {
-  const { save, run, time, at, path, check, get, reply } = setup();
-  run("main", { end: at(1) });
-  time(2);
-  await check(
-    reply("open", { text: "Main" }),
-    reply("project", { text: "Invented" }),
-    reply("project", { text: "Garden / Plants" }),
-  );
-  expect(get()).toMatchObject({ title: "Main", group: "Garden / Plants" });
-  expect(path.waiting()).toEqual([]);
-  save({ type: "open", question: "Pick a color" });
-  save({ type: "handoff", to: "user", bring: "Choose red or blue." });
-  expect(path.waiting()[0]).toMatchObject({
-    thread: "main",
-    topics: [{ next: "Choose red or blue." }],
-  });
-});
-
-test("Closing a parent also closed a merge the user still had to do → keep it until they did it", () => {
-  const { save, get } = setup();
-  save({ type: "open", question: "Main" });
-  save({ type: "open", question: "Track updates" });
-  save({ type: "open", question: "Remove old tools" });
-  save({ type: "handoff", to: "user", bring: "Merge pull request 8." });
-  for (const type of ["close", "park"] as const)
-    expect(() =>
-      save(
-        type === "close"
-          ? { type, id: "track-updates", outcome: "Installed", all: true }
-          : { type, id: "track-updates", until: "Later", all: true },
-      ),
-    ).toThrow("remove-old-tools (Merge pull request 8.)");
   expect(get().topics.every((t) => t.state === "open")).toBe(true);
+  const failed = await follow(() => {
+    throw Error("rate limit");
+  }).catch(String);
+  expect(failed).toContain("rate limit");
+  await follow(() => []);
+  expect(reads.map((r) => r.until)).toEqual([at(10), at(10), at(10)]);
 });
 
-test("A path kept no project, so chats could not be connected → join one at the start or later", () => {
-  const { save, get } = setup();
-  save({ type: "open", question: "Main", project: "Garden / Water" });
-  expect(get().group).toBe("Garden / Water");
-  save({ type: "open", question: "Which hose?" });
-  save({ type: "project", name: "House" });
-  expect(get()).toMatchObject({ group: "House", focus: "which-hose" });
+test("A merge the user still had to do disappeared → keep it until they reply", () => {
+  const { save, get, turn } = setup();
+  save(open("updates"));
+  save(open("old-tools", "updates"));
+  save({ type: "handoff", id: "old-tools", bring: "Merge it." }, 5);
+  const leave: Mark[] = [
+    { type: "close", id: "old-tools", outcome: "Done" },
+    { type: "park", id: "old-tools", until: "Later" },
+    { type: "delegate", id: "old-tools", thread: "helper", bring: "Look" },
+  ];
+  for (const m of leave) expect(() => save(m)).toThrow("not replied");
+  expect(() =>
+    save({ type: "close", id: "updates", outcome: "Installed" }),
+  ).toThrow("Still open under updates: old-tools");
+  turn({ heard: at(6) }, 30);
+  expect(save(leave[0]).focus).toBe("updates");
+  save({ type: "close", id: "updates", outcome: "Installed" });
+  save({ type: "return", id: "old-tools" });
+  expect(get().topics.map((t) => t.state)).toEqual(["open", "open", "open"]);
 });
