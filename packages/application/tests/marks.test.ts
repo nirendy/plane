@@ -172,3 +172,12 @@ test("Closing a parent also closed a merge the user still had to do → keep it 
     ).toThrow("remove-old-tools (Merge pull request 8.)");
   expect(get().topics.every((t) => t.state === "open")).toBe(true);
 });
+
+test("A path kept no project, so chats could not be connected → join one at the start or later", () => {
+  const { save, get } = setup();
+  save({ type: "open", question: "Main", project: "Garden / Water" });
+  expect(get().group).toBe("Garden / Water");
+  save({ type: "open", question: "Which hose?" });
+  save({ type: "project", name: "House" });
+  expect(get()).toMatchObject({ group: "House", focus: "which-hose" });
+});

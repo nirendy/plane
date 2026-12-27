@@ -15,6 +15,7 @@ const { values, positionals } = parseArgs({
     detour: { type: "boolean" },
     all: { type: "boolean" },
     parked: { type: "boolean" },
+    project: { type: "string" },
   },
 });
 const [verb, ...words] = positionals;
@@ -33,7 +34,12 @@ function parse(): Mark | undefined {
         question: words.join(" "),
         detour: values.detour === true,
         ...(typeof values.under === "string" ? { under: values.under } : {}),
+        ...(typeof values.project === "string"
+          ? { project: values.project }
+          : {}),
       };
+    case "project":
+      return { type: "project", name: words.join(" ") };
     case "close":
       return { type: "close", ...target(1), outcome: words.at(-1) ?? "", all };
     case "park":
@@ -79,6 +85,7 @@ function show(thread: string) {
   const mine = open.filter((t) => !user.includes(t) && !away.includes(t));
   const parked = s.topics.filter((t) => t.state === "parked");
   return [
+    ...(s.group ? [`Project: ${s.group}`] : []),
     where(s),
     ...lines(
       "Waits for the user",

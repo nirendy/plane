@@ -19,6 +19,7 @@ import type {
 const settle = 15_000;
 export const recent = 600_000;
 export const usage = `plane open "question" [--detour] [--under ID]
+plane project "Name / part"
 plane close [ID] "how it ended" [--all]
 plane park [ID] "what would bring it back" [--all]
 plane return [ID]
@@ -50,7 +51,12 @@ export function marks(
           throw Error(
             'No path here yet. Start with: plane open "the main question"',
           );
-        const first = newSession(crypto.randomUUID(), m.question, "", thread);
+        const first = newSession(
+          crypto.randomUUID(),
+          m.question,
+          m.project ?? "",
+          thread,
+        );
         const started: Session = {
           ...first,
           history: [

@@ -36,7 +36,7 @@ export function unstarted(heard: Heard | null): Gap[] {
     ? [
         {
           key: "start",
-          line: 'This conversation has no path yet. Start it: plane open "the main question the user came with". If the current topic is different, open it too.',
+          line: 'This conversation has no path yet. Start it: plane open "the main question the user came with". If it belongs to a project, add --project "Name / part". If the current topic is different, open it too.',
         },
       ]
     : [];

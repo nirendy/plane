@@ -3,7 +3,14 @@ import { newTopic } from "../topics";
 import { inherited } from "./goals";
 
 export type Mark =
-  | { type: "open"; question: string; under?: string; detour?: boolean }
+  | {
+      type: "open";
+      question: string;
+      under?: string;
+      detour?: boolean;
+      project?: string;
+    }
+  | { type: "project"; name: string }
   | { type: "close"; id?: string; outcome: string; all?: boolean }
   | { type: "park"; id?: string; until: string; all?: boolean }
   | { type: "return"; id?: string }
@@ -227,6 +234,11 @@ export function mark(s: Session, m: Mark, now: Moment): Session {
           : { ...s.control?.owners, [topic.id]: [m.to] },
       );
     }
+    case "project":
+      return {
+        ...save([{ id: s.focus, text: `[project] ${m.name}` }], s.focus),
+        group: said(m.name, "the project"),
+      };
     case "stay":
       return save([{ id: s.focus, text: "[stay]" }], s.focus);
   }
