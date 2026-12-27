@@ -44,7 +44,7 @@ export type ThreadRun = {
   title: string;
   status: string;
   end: string | null;
-  heard: { id: string; at: string } | null;
+  heard: { id: string; at: string; count: number } | null;
 };
 export type ThreadReader = (id: string) => ThreadRun | null;
 export interface CheckLog {

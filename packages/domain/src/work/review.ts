@@ -2,7 +2,7 @@ import type { Session } from "../session";
 import { inherited } from "./goals";
 import { openBelow } from "./marks";
 
-export type Heard = { id: string; at: string };
+export type Heard = { id: string; at: string; count: number };
 export type Handoff = { id: string; title: string; ended: string | null };
 export type Gap = { key: string; line: string };
 
@@ -29,6 +29,17 @@ export function returned(s: Session, work: Handoff[]) {
         : [];
     });
   });
+}
+
+export function unstarted(heard: Heard | null): Gap[] {
+  return heard && heard.count > 1
+    ? [
+        {
+          key: "start",
+          line: 'This conversation has no path yet. Start it: plane open "the main question the user came with". If the current topic is different, open it too.',
+        },
+      ]
+    : [];
 }
 
 export function gaps(s: Session, heard: Heard | null, work: Handoff[]): Gap[] {

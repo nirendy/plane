@@ -19,7 +19,8 @@ export function lastRun(thread: string, path = statePath()): ThreadRun | null {
     const heard = db
       .query<NonNullable<ThreadRun["heard"]>, [string]>(
         `SELECT r.run_id id,
-      COALESCE(json_extract(r.payload_json,'$.startedAt'), r.requested_at) "at"
+      COALESCE(json_extract(r.payload_json,'$.startedAt'), r.requested_at) "at",
+      COUNT(*) OVER () count
       FROM orchestration_v2_projection_runs r
       JOIN orchestration_v2_projection_messages m
         ON m.message_id=json_extract(r.payload_json,'$.userMessageId')
@@ -31,6 +32,22 @@ export function lastRun(thread: string, path = statePath()): ThreadRun | null {
       )
       .get(thread);
     return last && { ...last, heard };
+  } finally {
+    db.close();
+  }
+}
+
+export function finishedSince(since: string, path = statePath()): string[] {
+  if (!existsSync(path)) return [];
+  const db = new Database(path, { readonly: true });
+  try {
+    return db
+      .query<{ id: string }, [string]>(
+        `SELECT DISTINCT thread_id id FROM orchestration_v2_projection_runs
+      WHERE completed_at>=?`,
+      )
+      .all(since)
+      .map((r) => r.id);
   } finally {
     db.close();
   }

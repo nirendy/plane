@@ -106,6 +106,20 @@ function show(thread: string) {
   ].join("\n");
 }
 
+function waiting() {
+  const found = localMarks().waiting();
+  return (
+    found
+      .map((w) =>
+        [
+          `${w.title} (${w.thread})`,
+          ...w.topics.map((t) => `  ${t.next || t.question}`),
+        ].join("\n"),
+      )
+      .join("\n") || "Nothing waits for the user."
+  );
+}
+
 const thread =
   typeof values.thread === "string"
     ? values.thread
@@ -114,9 +128,9 @@ try {
   if (["read", "publish", "resume", "finish"].includes(verb))
     await exchange(process.argv.slice(2));
   else if (verb === "watch") {
-    if (!words.length) throw Error("Name the conversations to check.");
     await localMarks().watch(words);
-  } else if (!thread) throw Error("Run inside T3, or add --thread ID.");
+  } else if (verb === "waiting") console.log(waiting());
+  else if (!thread) throw Error("Run inside T3, or add --thread ID.");
   else if (!verb) console.log(show(thread));
   else {
     const mark = parse();

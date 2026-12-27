@@ -13,7 +13,7 @@ function setup() {
       title: id,
       status: "completed",
       end: at(1),
-      heard: { id: "one", at: at(0) },
+      heard: { id: "one", at: at(0), count: 1 },
       ...change,
     });
   const path = marks(
@@ -93,7 +93,7 @@ test("The agent settled a decision before the user replied → wait for a later 
   const close = () =>
     save({ type: "close", id: "pick-a-color", outcome: "Red" });
   expect(close).toThrow("not replied");
-  run("main", { heard: { id: "two", at: at(6) } });
+  run("main", { heard: { id: "two", at: at(6), count: 2 } });
   expect(close().focus).toBe("root");
 });
 
@@ -101,7 +101,7 @@ test("A turn ended with no mark or used an unread result → ask once, and never
   const { save, run, time, at, sent, check } = setup();
   run("main");
   save({ type: "open", question: "Main" });
-  run("main", { heard: { id: "two", at: at(2) }, end: at(3) });
+  run("main", { heard: { id: "two", at: at(2), count: 2 }, end: at(3) });
   time(4);
   await check(false);
   expect(sent).toEqual([]);
@@ -109,7 +109,7 @@ test("A turn ended with no mark or used an unread result → ask once, and never
   await check();
   expect(sent).toHaveLength(1);
   expect(sent[0]).toContain("Nothing was marked");
-  run("main", { heard: { id: "two", at: at(2) }, end: at(5) });
+  run("main", { heard: { id: "two", at: at(2), count: 2 }, end: at(5) });
   time(6);
   await check();
   expect(sent).toHaveLength(1);
@@ -121,13 +121,37 @@ test("A turn ended with no mark or used an unread result → ask once, and never
     save({ type: "close", id: "review-it", outcome: "Fine" }),
   ).toThrow("still running");
   run("helper", { end: at(7) });
-  run("main", { heard: { id: "two", at: at(2) }, end: at(7) });
+  run("main", { heard: { id: "two", at: at(2), count: 2 }, end: at(7) });
   time(8);
   await check();
   expect(sent[1]).toContain('"helper" finished');
   save({ type: "close", id: "review-it", outcome: "Fixed both findings" });
-  run("main", { heard: { id: "two", at: at(2) }, end: at(9) });
+  run("main", { heard: { id: "two", at: at(2), count: 2 }, end: at(9) });
   time(10);
   await check();
   expect(sent).toHaveLength(2);
+});
+
+test("A conversation without a path was never checked → ask once to start one, from the second message", async () => {
+  const { save, run, time, at, sent, path, check } = setup();
+  run("main", { end: at(1) });
+  time(2);
+  await check();
+  expect(sent).toEqual([]);
+  run("main", { heard: { id: "two", at: at(3), count: 2 }, end: at(4) });
+  time(5);
+  await check();
+  await check();
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toContain("no path yet");
+  save({ type: "open", question: "Main" });
+  await check();
+  expect(sent).toHaveLength(1);
+  expect(path.waiting()).toEqual([]);
+  save({ type: "open", question: "Pick a color" });
+  save({ type: "handoff", to: "user", bring: "Choose red or blue." });
+  expect(path.waiting()[0]).toMatchObject({
+    thread: "main",
+    topics: [{ next: "Choose red or blue." }],
+  });
 });

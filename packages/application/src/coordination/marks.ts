@@ -1,5 +1,11 @@
 import { mark, type Mark } from "@plane/domain/marks";
-import { gaps, returned, unowned, type Handoff } from "@plane/domain/review";
+import {
+  gaps,
+  returned,
+  unowned,
+  unstarted,
+  type Handoff,
+} from "@plane/domain/review";
 import { reconcileInbox } from "@plane/domain/decisions";
 import { newSession } from "@plane/domain/topics";
 import type { Session } from "@plane/domain/session";
@@ -11,7 +17,7 @@ import type {
 } from "../ports";
 
 const settle = 15_000;
-const recent = 600_000;
+export const recent = 600_000;
 export const usage = `plane open "question" [--detour] [--under ID]
 plane close [ID] "how it ended" [--all]
 plane park [ID] "what would bring it back" [--all]
@@ -44,8 +50,19 @@ export function marks(
             'No path here yet. Start with: plane open "the main question"',
           );
         const first = newSession(crypto.randomUUID(), m.question, "", thread);
-        store.write(first);
-        return first;
+        const started: Session = {
+          ...first,
+          history: [
+            {
+              at: clock(),
+              who: "agent",
+              topic: first.focus,
+              text: `[open] ${first.title}`,
+            },
+          ],
+        };
+        store.write(started);
+        return started;
       }
       if (m.type === "handoff" && m.to !== "user" && !read(m.to))
         throw Error(`No T3 conversation ${m.to} on this host.`);
@@ -71,30 +88,49 @@ export function marks(
         unowned: unowned(session),
       };
     },
+    waiting(this: void) {
+      return store.sessions().flatMap((s) => {
+        const topics = s.topics.filter(
+          (t) => t.state === "open" && s.routes?.[t.id]?.owner === "user",
+        );
+        return s.threadId && topics.length
+          ? [
+              {
+                thread: s.threadId,
+                title: read(s.threadId)?.title ?? s.title,
+                topics,
+              },
+            ]
+          : [];
+      });
+    },
     async check(
       threads: string[],
       log: CheckLog,
       send: CheckSender,
       command?: string,
     ) {
-      for (const s of store.sessions()) {
-        const run = s.threadId ? read(s.threadId) : null;
-        if (!s.threadId || !threads.includes(s.threadId)) continue;
+      for (const thread of threads) {
+        const run = read(thread);
         if (run?.status !== "completed" || !run.end) continue;
         const age = Date.parse(clock()) - Date.parse(run.end);
         if (age < settle || age > recent) continue;
-        if (s.control && s.control.mode !== "open") continue;
-        const found = gaps(s, run.heard, handoffs(s))
-          .filter((gap) => !log.asked(s.id, gap.key))
+        const s = linked(thread);
+        if (s?.control && s.control.mode !== "open") continue;
+        const from = s?.id ?? thread;
+        const found = (
+          s ? gaps(s, run.heard, handoffs(s)) : unstarted(run.heard)
+        )
+          .filter((gap) => !log.asked(from, gap.key))
           .slice(0, 4);
         if (!found.length) continue;
         const keys = found.map((gap) => gap.key);
-        log.add(s.id, keys);
+        log.add(from, keys);
         const sent = await send(
-          s.threadId,
+          thread,
           `Plane check, sent automatically. This is not from the user.\n${found.map((gap) => `- ${gap.line}`).join("\n")}\n\n${usage}${command ? `\nHere, plane is ${command}` : ""}\n\nOnly mark the path. Do not repeat your answer or start work. Reply in one short line.`,
         );
-        if (!sent) log.drop(s.id, keys);
+        if (!sent) log.drop(from, keys);
       }
     },
   };
