@@ -24,7 +24,11 @@ function required(value: string, name: string) {
   return value.trim();
 }
 
-function topic(id: string, parent: string | null, question: string): Topic {
+export function newTopic(
+  id: string,
+  parent: string | null,
+  question: string,
+): Topic {
   return {
     id,
     parent,
@@ -54,7 +58,7 @@ export function newSession(
     threadId: threadId === undefined ? null : required(threadId, "thread id"),
     revision: 0,
     focus: "root",
-    topics: [topic("root", null, title)],
+    topics: [newTopic("root", null, title)],
     history: [],
     busy: false,
     error: "",
@@ -169,7 +173,11 @@ export function applyUser(
     }
     case "add": {
       find(s, a.parent);
-      const child = topic(event.id, a.parent, required(a.question, "question"));
+      const child = newTopic(
+        event.id,
+        a.parent,
+        required(a.question, "question"),
+      );
       return { ...next, topics: [...s.topics, child], focus: child.id };
     }
     case "edit": {

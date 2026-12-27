@@ -54,7 +54,7 @@ function route(r: Route): Route {
     reason: text(r.reason),
   };
 }
-function inherited(s: Session, t: Topic): Route {
+export function inherited(s: Session, t: Topic): Route {
   if (Object.hasOwn(s.routes ?? {}, t.id)) return s.routes![t.id];
   let parent = t.parent;
   while (parent) {

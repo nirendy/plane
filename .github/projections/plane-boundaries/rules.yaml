@@ -18,7 +18,7 @@ tables:
       - { key: local, imports: [application, adapters, protocol, runtime] }
       - { key: server, imports: [local, assets] }
       - { key: agent-client, imports: [protocol] }
-      - { key: cli, imports: [agent-client] }
+      - { key: cli, imports: [agent-client, domain, local, runtime] }
       - { key: assets, imports: [runtime] }
       - { key: ui, imports: [protocol] }
 rules:

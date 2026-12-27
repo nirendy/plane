@@ -56,6 +56,23 @@ const run: Run = async (args, input) => {
   return JSON.parse(text);
 };
 
+export async function remind(id: string, message: string, exec: Run = run) {
+  const { thread } = (await exec(["show", id, "--messages", "0"])) as {
+    thread: Thread;
+  };
+  if (
+    thread?.threadId !== id ||
+    thread.archived ||
+    thread.settled ||
+    thread.waitingForInput ||
+    thread.pendingRequestCount ||
+    !["completed", "idle"].includes(thread.status)
+  )
+    return false;
+  await exec(["send", id, "-"], message);
+  return true;
+}
+
 export function t3Bridge(exec: Run = run) {
   async function list() {
     const threads = (await exec(["list"])) as Thread[];

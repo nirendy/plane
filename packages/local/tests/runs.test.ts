@@ -1,0 +1,67 @@
+import { expect, test } from "bun:test";
+import { Database } from "bun:sqlite";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { lastRun } from "../src/adapters/t3/runs";
+
+test("Automatic prompts and local commands looked like the user → only a written message counts", () => {
+  const dir = mkdtempSync(join(tmpdir(), "plane-runs-"));
+  const path = join(dir, "t3.sqlite");
+  const db = new Database(path);
+  db.run(
+    "CREATE TABLE orchestration_v2_projection_threads(thread_id,title,deleted_at)",
+  );
+  db.run(
+    "CREATE TABLE orchestration_v2_projection_runs(run_id,thread_id,ordinal,status,requested_at,completed_at,payload_json)",
+  );
+  db.run(
+    "CREATE TABLE orchestration_v2_projection_messages(message_id,thread_id,role,created_at,payload_json)",
+  );
+  db.run("INSERT INTO orchestration_v2_projection_threads VALUES(?,?,NULL)", [
+    "demo",
+    "Demo",
+  ]);
+  let n = 0;
+  function turn(message: object) {
+    const id = `m${++n}`;
+    db.run(
+      "INSERT INTO orchestration_v2_projection_runs VALUES(?,?,?,?,?,?,?)",
+      [
+        `r${n}`,
+        "demo",
+        n,
+        "completed",
+        `2026-01-0${n}`,
+        `2026-01-0${n}T01`,
+        JSON.stringify({ userMessageId: id }),
+      ],
+    );
+    db.run(
+      "INSERT INTO orchestration_v2_projection_messages VALUES(?,?,?,?,?)",
+      [id, "demo", "user", `2026-01-0${n}`, JSON.stringify(message)],
+    );
+    return lastRun("demo", path);
+  }
+  try {
+    expect(turn({ createdBy: "user", text: "Which one?" })).toMatchObject({
+      id: "r1",
+      title: "Demo",
+      person: true,
+      heard: "2026-01-01",
+    });
+    expect(turn({ createdBy: "agent", text: "Plane check" })).toMatchObject({
+      id: "r2",
+      person: false,
+      heard: "2026-01-01",
+    });
+    expect(turn({ createdBy: "user", text: " /compact" })?.person).toBe(false);
+    expect(
+      turn({ createdBy: "user", text: "Daily", scheduledTaskId: "t" })?.person,
+    ).toBe(false);
+    expect(lastRun("missing", path)).toBeNull();
+  } finally {
+    db.close();
+    rmSync(dir, { recursive: true });
+  }
+});

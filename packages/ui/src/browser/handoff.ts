@@ -106,7 +106,7 @@ function handoffText(s: Session, j: Context) {
   }
   if (j.answer && (!selected || j.answerTopic === selected))
     t += `\nLatest agent answer:\n${j.answer}\n`;
-  t += `\nTo join, read the map: plane-agent read ${s.threadId}${selected ? " topic='" + selected.replaceAll("'", "'\\''") + "'" : ""}\n`;
+  t += `\nTo join, read the map: plane read ${s.threadId}${selected ? " topic='" + selected.replaceAll("'", "'\\''") + "'" : ""}\n`;
   t += `Catch up later from this revision: curl -s 'http://127.0.0.1:${location.port || 47371}/api/context?${new URLSearchParams({ session: s.id, since: String(j.revision) })}'\n`;
   t +=
     "Full history only on request: add &history=1 (20 at a time, &before=N for older).\n";
