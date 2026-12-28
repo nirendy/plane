@@ -22,10 +22,12 @@ export type Goal = {
   boundary: string;
   checks: { label: string; evidence: string }[];
 };
+export const checkStates = ["works", "partly", "missing", "dropped"] as const;
 export type Requirement = {
   label: string;
   source: string;
   topic: string | null;
+  check?: { state: (typeof checkStates)[number]; note: string };
 };
 export type FlowAction =
   | { type: "agreeMeasures" }

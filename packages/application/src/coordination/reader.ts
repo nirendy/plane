@@ -68,7 +68,7 @@ export function pathReader(ports: {
 
 const names = (projects: string[]) => projects.map((p) => p.split(":")[0]);
 
-type ReaderMark = Exclude<Mark, { type: "delegate" }>;
+type ReaderMark = Exclude<Mark, { type: "delegate" | "want" | "check" }>;
 const fields: {
   [T in ReaderMark["type"]]: Record<
     Exclude<keyof Extract<ReaderMark, { type: T }>, "type">,

@@ -1,8 +1,8 @@
 #!/usr/bin/env bun
 import { parseArgs } from "node:util";
-import { outline } from "@plane/application/outline";
+import { checklist, outline } from "@plane/application/outline";
 import type { Mark } from "@plane/application/marks";
-import type { Session } from "@plane/domain/session";
+import { checkStates, type Session } from "@plane/domain/session";
 import { localPath, watch } from "@plane/local/marks";
 import { exchange } from "./agent";
 
@@ -15,10 +15,13 @@ plane park ID "what would bring it back"
 plane return ID
 plane handoff ID "what the user must do"
 plane delegate ID THREAD "what to bring back"
+plane want "what the user asked for"
+plane check NUMBER ${checkStates.join("|")} "where the user can see it, what is missing, or why it was dropped"
 Open the main question of the conversation first. A new question goes under the current one, so add --under root for a separate one.
 Mark a new question, a choice, a detour or something the user must do. Do not mark your own steps.
 Close only what needs nothing more from anyone. Hand off a pull request to merge, a review or a question for the user.
-What you mark stays. A reader fills in the rest after your reply.`;
+Add each thing the user asks you to build or change, in their words. It works only when they can use it today. An answer, a plan or an unmerged change is not enough. Drop it only when the user changed their mind.
+What you mark stays. After your reply, a reader adds topics that you missed, but not to this list.`;
 
 const [verb, ...rest] = process.argv.slice(2);
 try {
@@ -32,7 +35,13 @@ try {
     const path = localPath(thread);
     const s = verb ? path.save(parse(path.session())) : path.session();
     console.log(
-      s ? `Project: ${s.group || "none"}\n${outline(s).join("\n")}` : usage,
+      s
+        ? [
+            `Project: ${s.group || "none"}`,
+            ...outline(s),
+            ...checklist(s),
+          ].join("\n")
+        : usage,
     );
   }
 } catch (e) {
@@ -67,6 +76,17 @@ function parse(s: Session | undefined): Mark {
       return { type: "handoff", id: first, bring: second };
     case "delegate 3":
       return { type: "delegate", id: first, thread: second, bring: third };
+    case "want 1":
+      return { type: "want", label: first };
+    case "check 3": {
+      const state = checkStates.find((known) => known === second);
+      if (!state) throw Error(`Use one of: ${checkStates.join(", ")}.`);
+      return {
+        type: "check",
+        number: Number(first),
+        check: { state, note: third },
+      };
+    }
     default:
       throw Error(usage);
   }
