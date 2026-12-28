@@ -47,7 +47,7 @@ try {
   }
 } catch (e) {
   console.error(e instanceof Error ? e.message : e);
-  process.exitCode = 1;
+  process.exit(1);
 }
 
 function parse(s: Session | undefined): Mark {
