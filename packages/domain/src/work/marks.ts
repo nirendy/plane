@@ -1,4 +1,4 @@
-import type { Route, Session, Topic } from "../session";
+import type { Requirement, Route, Session, Topic } from "../session";
 import { newSession, newTopic } from "../topics";
 import { inherited } from "./goals";
 
@@ -15,7 +15,10 @@ export type Mark =
   | { type: "return"; id: string }
   | { type: "handoff"; id: string; bring: string }
   | { type: "delegate"; id: string; thread: string; bring: string }
-  | { type: "project"; name: string };
+  | { type: "project"; name: string }
+  | { type: "want"; label: string }
+  | { type: "check"; number: number; check: Checked };
+type Checked = NonNullable<Requirement["check"]>;
 export type Moment = { at: string; heard: string | null };
 export class Refusal extends Error {}
 
@@ -79,6 +82,10 @@ export function mark(s: Session, m: Mark, now: Moment): Session {
         group: name,
       };
     }
+    case "want":
+      return want(s, m, now);
+    case "check":
+      return check(s, m);
   }
 }
 
@@ -156,6 +163,32 @@ function reopen(s: Session, id: string, now: Moment): Session {
           : {}),
       });
   return { ...next, revision: s.revision + 1, focus: id };
+}
+
+function want(s: Session, m: Extract<Mark, { type: "want" }>, now: Moment) {
+  if (s.agreedAt)
+    throw new Refusal("The user agreed on this list. Only they can extend it.");
+  const label = said(m.label);
+  const rows = s.requirements ?? [];
+  const same = rows.findIndex(
+    (r) => r.label.toLowerCase() === label.toLowerCase(),
+  );
+  if (same >= 0) throw new Refusal(`Already on the list as ${same + 1}.`);
+  const row = { label, source: now.heard ?? "", topic: s.focus };
+  return { ...s, revision: s.revision + 1, requirements: [...rows, row] };
+}
+
+function check(s: Session, m: Extract<Mark, { type: "check" }>): Session {
+  const rows = s.requirements ?? [];
+  const row = rows[m.number - 1];
+  if (!row)
+    throw new Refusal(`No request ${m.number}. The list has ${rows.length}.`);
+  const checked = { ...row, check: { ...m.check, note: said(m.check.note) } };
+  return {
+    ...s,
+    revision: s.revision + 1,
+    requirements: rows.map((r) => (r === row ? checked : r)),
+  };
 }
 
 function save(

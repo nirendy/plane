@@ -24,21 +24,24 @@ function goal(g: Goal): Goal {
     })),
   };
 }
-function coverage(topics: Topic[], entries: Requirement[]): Requirement[] {
+function coverage(s: Session, entries: Requirement[]): Requirement[] {
   if (!Array.isArray(entries)) throw Error("Expected a checklist.");
   const seen = new Set<string>();
   return entries.map((c) => {
-    if (c.topic !== null && !topics.some((t) => t.id === c.topic))
+    if (c.topic !== null && !s.topics.some((t) => t.id === c.topic))
       throw Error("Coverage points to an unknown topic.");
     const row = {
       label: text(c.label, true),
       source: text(c.source),
       topic: c.topic,
     };
+    const check = s.requirements?.find(
+      (r) => r.label === row.label && r.source === row.source,
+    )?.check;
     const key = JSON.stringify([row.label, row.source]);
     if (seen.has(key)) throw Error("Duplicate coverage item.");
     seen.add(key);
-    return row;
+    return check ? { ...row, check } : row;
   });
 }
 function route(r: Route): Route {
@@ -127,7 +130,7 @@ export function withFlow(s: Session, a: FlowAction, at: string): Session {
     };
   }
   if (a.type === "coverage") {
-    const rows = coverage(s.topics, a.requirements);
+    const rows = coverage(s, a.requirements);
     const baseline = (rs: Requirement[]) =>
       JSON.stringify(rs.map((r) => [r.label, r.source]));
     if (s.agreedAt && baseline(s.requirements ?? []) !== baseline(rows))
@@ -218,7 +221,7 @@ export function withSuggestions(s: Session, result: MapResult): Session {
     s = { ...s, goal: g };
   }
   if (result.requirements && !s.requirements && !s.agreedAt)
-    s = { ...s, requirements: coverage(s.topics, result.requirements) };
+    s = { ...s, requirements: coverage(s, result.requirements) };
   if (result.routes) {
     if (!Array.isArray(result.routes)) throw Error("Invalid routes.");
     const routes = { ...s.routes };
