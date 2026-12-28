@@ -36,8 +36,12 @@ async function keepFiles(db: Database) {
   for (;;) {
     for (const s of store.sessions())
       if (s.threadId && seen.get(s.id) !== s.revision) {
-        save(s.threadId, pathView(s));
-        seen.set(s.id, s.revision);
+        try {
+          save(s.threadId, pathView(s));
+          seen.set(s.id, s.revision);
+        } catch (e) {
+          console.error(`${s.threadId}: ${String(e)}`);
+        }
       }
     await Bun.sleep(3_000);
   }
