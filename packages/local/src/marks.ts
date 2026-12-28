@@ -1,9 +1,9 @@
 import type { Database } from "bun:sqlite";
 import { paths, type Mark } from "@plane/application/marks";
 import { pathReader } from "@plane/application/reader";
-import { pathView } from "@plane/application/view";
+import { pathView, waitingView } from "@plane/application/view";
 import { smallModel } from "./adapters/codex";
-import { pathFiles } from "./adapters/files";
+import { sharedFiles } from "./adapters/files";
 import { askToRead } from "./adapters/permit";
 import { knownProjects } from "./adapters/projects";
 import { openStore, readingLog, sqliteSessions } from "./adapters/sqlite";
@@ -32,13 +32,22 @@ export async function watch() {
 
 async function keepFiles(db: Database) {
   const store = sqliteSessions(db);
-  const save = pathFiles();
+  const save = sharedFiles();
   const seen = new Map<string, number>();
+  let waited = "";
   for (;;) {
-    for (const s of store.sessions())
+    const sessions = store.sessions();
+    try {
+      const waits = JSON.stringify(waitingView(sessions));
+      if (waits !== waited) save.waiting(waits);
+      waited = waits;
+    } catch (e) {
+      console.error(`What waits for the user: ${String(e)}`);
+    }
+    for (const s of sessions)
       if (s.threadId && seen.get(s.id) !== s.revision) {
         try {
-          save(s.threadId, pathView(s));
+          save.path(s.threadId, JSON.stringify(pathView(s)));
           seen.set(s.id, s.revision);
         } catch (e) {
           console.error(`${s.threadId}: ${String(e)}`);
