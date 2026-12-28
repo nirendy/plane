@@ -4,6 +4,7 @@ import { pathReader } from "@plane/application/reader";
 import { pathView } from "@plane/application/view";
 import { smallModel } from "./adapters/codex";
 import { pathFiles } from "./adapters/files";
+import { askToRead } from "./adapters/permit";
 import { knownProjects } from "./adapters/projects";
 import { openStore, readingLog, sqliteSessions } from "./adapters/sqlite";
 import { endedSince, lastHeard, saidAfter } from "./adapters/t3/runs";
@@ -54,6 +55,7 @@ async function keepPaths(db: Database) {
     said: saidAfter,
     ask: smallModel,
     projects: knownProjects,
+    permit: askToRead,
     log: readingLog(db),
     clock: Date.now,
   });
