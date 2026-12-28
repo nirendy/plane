@@ -32,7 +32,6 @@ export function pathReader(ports: {
     if (until <= after || clock() - Date.parse(until) < settling) return [];
     const s = path.at(thread);
     if (s?.control && s.control.mode !== "open") return [];
-    await permit(thread);
     const now = { at: until, heard: heard(turn) };
     const own = new Set(
       s?.history
@@ -47,6 +46,7 @@ export function pathReader(ports: {
           problems.push(String(e));
           return [];
         });
+    await permit(thread);
     const marks = marksIn(
       await ask(prompt(s, said(turn, after), known, own), schema),
     );
