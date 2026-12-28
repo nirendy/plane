@@ -3,8 +3,10 @@ import { existsSync } from "node:fs";
 import type { EndedTurn, Said } from "@plane/application/ports";
 import { statePath } from "./activity";
 
-const byUser =
-  "m.role='user' AND json_extract(m.payload_json,'$.createdBy')='user'";
+const byUser = `m.role='user' AND (
+  json_extract(m.payload_json,'$.createdBy')='user'
+  OR char(10)||json_extract(m.payload_json,'$.text')
+    LIKE '%'||char(10)||'My reply on the map, about %')`;
 
 export function lastHeard(
   { thread, until }: EndedTurn,
