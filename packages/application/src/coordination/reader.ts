@@ -139,7 +139,7 @@ Marks, applied in order:
 - open: a new topic, which becomes the current one. id is a short new name such as pick-a-hose. question is what the user wants answered. under is the id of the topic it came out of. detour is true when it leaves the main question.
 - close: a topic that needs nothing more from anyone. outcome says how it ended.
 - park: set aside. until says what would bring it back.
-- handoff: the user must do, decide, review or merge something the agent cannot do. bring says exactly what.
+- handoff: the user must do, decide, review or merge something the agent cannot do. bring starts with that action. Ask for a merge in a sentence of its own: "Merge REPOSITORY #NUMBER."
 - return: go back to an existing topic.
 - project: name is the project and part this conversation serves.
 
