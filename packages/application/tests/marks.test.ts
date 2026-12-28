@@ -46,6 +46,7 @@ function setup() {
         },
         ask: async () => ({ marks: answer() }),
         projects: () => Promise.reject(Error("no list")),
+        permit: () => Promise.resolve(),
         log: {
           until: (thread) => readings.get(thread) ?? "",
           save: (turn) => readings.set(turn.thread, turn.until),

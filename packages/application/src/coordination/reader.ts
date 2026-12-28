@@ -5,6 +5,7 @@ import type {
   LastHeard,
   ProjectList,
   ReadingLog,
+  ReadingPermit,
   Said,
   SmallModel,
   TurnReader,
@@ -20,10 +21,11 @@ export function pathReader(ports: {
   said: TurnReader;
   ask: SmallModel;
   projects: ProjectList;
+  permit: ReadingPermit;
   log: ReadingLog;
   clock(this: void): number;
 }) {
-  const { path, heard, said, ask, projects, log, clock } = ports;
+  const { path, heard, said, ask, projects, permit, log, clock } = ports;
   return async function follow(turn: EndedTurn): Promise<string[]> {
     const { thread, until } = turn;
     const after = log.until(thread);
@@ -44,6 +46,7 @@ export function pathReader(ports: {
           problems.push(String(e));
           return [];
         });
+    await permit(thread);
     const marks = marksIn(
       await ask(prompt(s, said(turn, after), known, own), schema),
     );

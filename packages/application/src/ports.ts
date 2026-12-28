@@ -50,3 +50,4 @@ export type Said = { who: "user" | "agent"; text: string };
 export type TurnReader = (turn: EndedTurn, after: string) => Said[];
 export type SmallModel = (prompt: string, schema: object) => Promise<unknown>;
 export type ProjectList = () => Promise<string[]>;
+export type ReadingPermit = (thread: string) => Promise<void>;

@@ -1,4 +1,5 @@
 import type { Session, Topic } from "@plane/domain/session";
+import { quickAnswers } from "./answers";
 
 type Branch = Pick<Topic, "id" | "question"> & {
   depth: number;
@@ -27,13 +28,34 @@ export function pathView(s: Session) {
   };
 }
 
+export const waitingView = (sessions: Session[]) =>
+  sessions.flatMap((s) =>
+    s.topics
+      .filter((t) => s.threadId && waitsForUser(s, t))
+      .map((t) => ({
+        thread: s.threadId,
+        project: s.group,
+        goal: s.topics[0].question,
+        topic: t.id,
+        question: t.question,
+        request: t.next,
+        answers: quickAnswers(t.next),
+        asked:
+          s.routes?.[t.id]?.asked ??
+          s.history.findLast((h) => h.topic === t.id)?.at ??
+          "",
+      })),
+  );
+
+const waitsForUser = (s: Session, t: Topic) =>
+  t.state === "open" && s.routes?.[t.id]?.owner === "user";
+
 const below = (s: Session, topic: Topic) =>
   s.topics.filter((t) => t.parent === topic.id);
 
 function branch(s: Session, topic: Topic, depth: number): Branch[] {
   const said = s.history.filter((h) => h.topic === topic.id);
-  const waits =
-    topic.state === "open" && s.routes?.[topic.id]?.owner === "user";
+  const waits = waitsForUser(s, topic);
   return [
     {
       id: topic.id,
