@@ -1,6 +1,9 @@
+import type { Database } from "bun:sqlite";
 import { paths, type Mark } from "@plane/application/marks";
 import { pathReader } from "@plane/application/reader";
+import { pathView } from "@plane/application/view";
 import { smallModel } from "./adapters/codex";
+import { pathFiles } from "./adapters/files";
 import { knownProjects } from "./adapters/projects";
 import { openStore, readingLog, sqliteSessions } from "./adapters/sqlite";
 import { endedSince, lastHeard, saidAfter } from "./adapters/t3/runs";
@@ -23,6 +26,24 @@ export function localPath(thread: string) {
 
 export async function watch() {
   const db = openStore();
+  await Promise.all([keepPaths(db), keepFiles(db)]);
+}
+
+async function keepFiles(db: Database) {
+  const store = sqliteSessions(db);
+  const save = pathFiles();
+  const seen = new Map<string, number>();
+  for (;;) {
+    for (const s of store.sessions())
+      if (s.threadId && seen.get(s.id) !== s.revision) {
+        save(s.threadId, pathView(s));
+        seen.set(s.id, s.revision);
+      }
+    await Bun.sleep(3_000);
+  }
+}
+
+async function keepPaths(db: Database) {
   const follow = pathReader({
     path: paths(sqliteSessions(db)),
     heard: lastHeard,

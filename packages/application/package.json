@@ -9,7 +9,8 @@
     "./checkpoints": "./src/coordination/checkpoints.ts",
     "./marks": "./src/coordination/marks.ts",
     "./outline": "./src/coordination/outline.ts",
-    "./reader": "./src/coordination/reader.ts"
+    "./reader": "./src/coordination/reader.ts",
+    "./view": "./src/coordination/view.ts"
   },
   "dependencies": {
     "@plane/domain": "workspace:*"

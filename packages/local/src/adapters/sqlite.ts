@@ -4,9 +4,12 @@ import { homedir } from "node:os";
 import type { Session } from "@plane/domain/session";
 import type { ReadingLog, SessionStore } from "@plane/application/ports";
 
+export const dataFolder = () =>
+  process.env.PLANE_HOME || `${homedir()}/.local/share/plane`;
+
 export function openStore() {
   process.umask(0o077);
-  const dir = process.env.PLANE_HOME || `${homedir()}/.local/share/plane`;
+  const dir = dataFolder();
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const db = new Database(`${dir}/maps.sqlite`);
   db.run("PRAGMA busy_timeout=5000");
