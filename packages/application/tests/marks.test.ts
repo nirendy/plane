@@ -168,3 +168,25 @@ test("A topic the agent only opened never reached the user, and one they answere
   );
   expect(get().topics[1].state).toBe("resolved");
 });
+
+test("Requests the user still lacked disappeared under a closed topic, and later ones never reached the list → keep the topic open, and let the reader add what the agent missed", async () => {
+  const { save, follow, get } = setup();
+  save(open("root"));
+  save(open("map"));
+  save({ type: "want", label: "Correct the agent on the map" });
+  const close: Mark = { type: "close", id: "map", outcome: "Agreed" };
+  const check = (state: "partly" | "works"): Mark => ({
+    type: "check",
+    number: 1,
+    check: { state, note: "On the map" },
+  });
+  save(check("partly"));
+  expect(() => save(close)).toThrow("still lacks requests 1");
+  save(check("works"));
+  save(close);
+  await follow(10, () => [{ type: "want", label: "Pause a chat safely" }]);
+  expect(get().requirements?.map((r) => r.check?.state)).toEqual([
+    "works",
+    undefined,
+  ]);
+});
