@@ -20,6 +20,7 @@ plane check NUMBER ${checkStates.join("|")} "where the user can see it, what is 
 Open the main question of the conversation first. A new question goes under the current one, so add --under root for a separate one.
 Mark a new question, a choice, a detour or something the user must do. Do not mark your own steps.
 Close only what needs nothing more from anyone. Hand off a pull request to merge, a review or a question for the user.
+Start a handoff with the action. Ask for a merge in a sentence of its own, "Merge REPOSITORY #NUMBER.", so a reader can tell when it is done.
 Add each thing the user asks you to build or change, in their words. It works only when they can use it today. An answer, a plan or an unmerged change is not enough. Drop it only when the user changed their mind.
 What you mark stays. After your reply, a reader adds topics that you missed, but not to this list.`;
 
