@@ -1,9 +1,10 @@
-import type { Session, Topic } from "@plane/domain/session";
+import type { Attention, Session, Topic } from "@plane/domain/session";
 import { quickAnswers } from "./answers";
 import type { Connection } from "./connections";
 import { projectsOf, stepsView, type Work } from "./work";
 
 type Branch = Pick<Topic, "id" | "question"> & {
+  attention?: Attention;
   depth: number;
   state: Topic["state"] | "waits";
   now: boolean;
@@ -41,7 +42,35 @@ export function pathView(
 export const waitingView = (s: Session, work: Work = nothing) =>
   requests(s, work).map(({ ticket }) => ticket);
 
-export const requests = (s: Session, work: Work) =>
+type Chat = { session: Session; work: Work };
+
+export function groupedRequests(chats: Chat[]) {
+  type Request = ReturnType<typeof requests>[number];
+  const primary = new Map<string, Request>();
+  const rank = ({ ticket: { attention } }: Request) =>
+    !attention
+      ? 0
+      : (attention.level === "now" ? 4 : 1) +
+        ["low", "normal", "high"].indexOf(attention.priority);
+  const rows = chats.map((chat) => {
+    const list = requests(chat.session, chat.work);
+    for (const ask of list) {
+      if (ask.pulls.length !== 1) continue;
+      const [url] = ask.pulls;
+      const previous = primary.get(url);
+      if (!previous || rank(ask) > rank(previous)) primary.set(url, ask);
+    }
+    return { ...chat, list };
+  });
+  return rows.map(({ list, ...chat }) => ({
+    ...chat,
+    asks: list.filter(
+      (ask) => ask.pulls.length !== 1 || primary.get(ask.pulls[0]) === ask,
+    ),
+  }));
+}
+
+const requests = (s: Session, work: Work) =>
   s.topics.flatMap((t) => {
     const action = waiting(s, t, work);
     if (!s.threadId || !action?.request) return [];
@@ -56,6 +85,8 @@ export const requests = (s: Session, work: Work) =>
           topic: t.id,
           question: t.question,
           request,
+          ...(pulls.length ? { pulls } : {}),
+          ...assessment(s, t, request),
           answers: t.next ? quickAnswers(request, action.confirmed) : [],
           asked:
             s.routes?.[t.id]?.asked ??
@@ -65,6 +96,18 @@ export const requests = (s: Session, work: Work) =>
       },
     ];
   });
+
+function assessment(s: Session, t: Topic, request?: string) {
+  const attention = s.routes?.[t.id]?.attention;
+  if (!attention || t.state !== "open") return {};
+  if (
+    attention.level === "agent"
+      ? s.routes?.[t.id]?.owner !== "agent"
+      : !request || request !== t.next
+  )
+    return {};
+  return { attention };
+}
 
 function waiting(s: Session, t: Topic, work: Work) {
   if (t.state !== "open" || s.routes?.[t.id]?.owner !== "user") return;
@@ -136,6 +179,7 @@ function branch(s: Session, topic: Topic, work: Work, depth: number): Branch[] {
     {
       id: topic.id,
       question: topic.question,
+      ...assessment(s, topic, waits),
       depth,
       state: waits ? "waits" : topic.state,
       now: topic.state === "open" && topic.id === s.focus,

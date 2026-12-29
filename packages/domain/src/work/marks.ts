@@ -1,5 +1,6 @@
 import type { Requirement, Route, Session, Step, Topic } from "../session";
 import { newSession, newTopic, userEdits } from "../topics";
+import { assess } from "./attention";
 import { inherited } from "./goals";
 import { withSteps } from "./steps";
 
@@ -14,7 +15,8 @@ export type Mark =
   | { type: "close"; id: string; outcome: string }
   | { type: "park"; id: string; until: string }
   | { type: "return"; id: string }
-  | { type: "handoff"; id: string; bring: string }
+  | { type: "handoff"; id: string; bring: string; attention?: unknown }
+  | { type: "assess"; id: string; attention: unknown }
   | { type: "revise"; id: string; question: string; bring: string }
   | { type: "withdraw"; id: string; reason: string }
   | { type: "delegate"; id: string; thread: string; bring: string }
@@ -59,13 +61,37 @@ export function mark(s: Session, m: Mark, now: Moment): Session {
     }
     case "return":
       return reopen(s, m.id, now);
+    case "assess": {
+      const topic = branch(s, m.id);
+      const route = inherited(s, topic);
+      if (route.owner === "user") requireAgentHandoff(s, topic);
+      else requireUnedited(s, topic);
+      const attention = assess(m.attention, route, now.at);
+      return save(s, now, {
+        topic,
+        text: `[assess] ${attention.level}: ${attention.recommendation}`,
+        route: {
+          attention,
+          ...(route.owner === "user" ? { asked: askedAt(s, topic) } : {}),
+        },
+      });
+    }
     case "handoff": {
       const topic = branch(s, m.id);
       if (s.routes?.[topic.id]?.owner === "user") requireAgentHandoff(s, topic);
+      else requireUnedited(s, topic);
+      const route: Route = {
+        ...inherited(s, topic),
+        owner: "user",
+        asked: now.at,
+        attention: undefined,
+      };
+      if (m.attention !== undefined)
+        route.attention = assess(m.attention, route, now.at);
       return save(s, now, {
         topic: { ...topic, next: said(m.bring) },
         text: `[handoff] user: ${said(m.bring)}`,
-        route: { owner: "user", asked: now.at },
+        route,
       });
     }
     case "revise":
@@ -169,7 +195,7 @@ function open(s: Session, m: Extract<Mark, { type: "open" }>, now: Moment) {
   };
 }
 
-function requireAgentHandoff(s: Session, topic: Topic) {
+function requireUnedited(s: Session, topic: Topic) {
   if (
     topic.stance !== "proposed" ||
     [s.brief, ...(s.decisionQueue ?? [])].some(
@@ -181,6 +207,9 @@ function requireAgentHandoff(s: Session, topic: Topic) {
     throw new Refusal("Cannot change a decision.");
   if (userEdits(s).has(topic.id))
     throw new Refusal("Cannot overwrite a user edit.");
+}
+function requireAgentHandoff(s: Session, topic: Topic) {
+  requireUnedited(s, topic);
   const history = s.history.filter((h) => h.topic === topic.id);
   const origin = history.findLast((h) => h.text.startsWith("[handoff] "));
   if (
@@ -232,7 +261,9 @@ function reopen(s: Session, id: string, now: Moment): Session {
     : save(s, now, {
         topic,
         text: "[return]",
-        ...(s.routes?.[id]?.owner === "user" && !waits(s, topic, now)
+        ...(s.routes?.[id]?.owner === "user" &&
+        !s.routes[id].attention &&
+        !waits(s, topic, now)
           ? { route: { owner: "agent" } }
           : {}),
       });
@@ -284,7 +315,14 @@ function save(
     revision: s.revision + 1,
     topics: s.topics.map((t) => (t.id === topic.id ? topic : t)),
     routes: route
-      ? { ...s.routes, [topic.id]: { ...inherited(s, topic), ...route } }
+      ? {
+          ...s.routes,
+          [topic.id]: {
+            ...inherited(s, topic),
+            attention: undefined,
+            ...route,
+          },
+        }
       : s.routes,
     history: [
       ...s.history,
