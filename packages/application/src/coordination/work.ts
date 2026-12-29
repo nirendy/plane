@@ -42,12 +42,26 @@ export function stepsView(s: Session, { links, uses }: Work) {
     }));
   return steps.map(({ visits, ...step }) => {
     const here = ({ at }: { at: string }) => active(at) === step.id;
+    const hereTopics = [
+      ...step.topics,
+      ...opened.filter(here).map((t) => t.id),
+    ];
+    const missing = s.requirements?.find(
+      (r) =>
+        r.topic &&
+        hereTopics.includes(r.topic) &&
+        s.topics.some((t) => t.id === r.topic && t.state === "open") &&
+        (r.check?.state === "partly" || r.check?.state === "missing"),
+    );
     return {
       ...step,
+      ...(missing && step.state === "done"
+        ? { state: "open" as const, note: missing.check!.note }
+        : {}),
       now: step.state === "open" && step.id === (now?.id ?? last),
       since: visits[0]?.at ?? s.history.at(-1)?.at ?? "",
       message: visits[0]?.message ?? null,
-      topics: [...step.topics, ...opened.filter(here).map((t) => t.id)],
+      topics: hereTopics,
       links: links.filter(here).map(untimed),
       uses: strongest(uses.filter(here)).map(untimed),
     };
