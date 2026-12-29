@@ -61,6 +61,7 @@ export function mark(s: Session, m: Mark, now: Moment): Session {
       return reopen(s, m.id, now);
     case "handoff": {
       const topic = branch(s, m.id);
+      if (s.routes?.[topic.id]?.owner === "user") requireAgentHandoff(s, topic);
       return save(s, now, {
         topic: { ...topic, next: said(m.bring) },
         text: `[handoff] user: ${said(m.bring)}`,
@@ -73,26 +74,7 @@ export function mark(s: Session, m: Mark, now: Moment): Session {
       const route = s.routes?.[m.id];
       if (route?.owner !== "user")
         throw new Refusal(`${m.id} is not waiting for the user.`);
-      if (
-        topic.stance !== "proposed" ||
-        [s.brief, ...(s.decisionQueue ?? [])].some(
-          (card) =>
-            card?.nextTicket === m.id || card?.request?.together.includes(m.id),
-        )
-      )
-        throw new Refusal("Cannot change a decision.");
-      if (userEdits(s).has(m.id))
-        throw new Refusal("Cannot overwrite a user edit.");
-      const origin = s.history.findLast(
-        (h) =>
-          h.topic === m.id &&
-          (h.who === "user" || h.text.startsWith("[handoff] ")),
-      );
-      if (
-        origin?.who !== "agent" ||
-        !origin.text.startsWith("[handoff] user: ")
-      )
-        throw new Refusal("Can only correct an agent handoff.");
+      requireAgentHandoff(s, topic);
       if (m.type === "withdraw") {
         const reason = said(m.reason);
         return save(s, now, {
@@ -185,6 +167,28 @@ function open(s: Session, m: Extract<Mark, { type: "open" }>, now: Moment) {
     }),
     focus: topic.id,
   };
+}
+
+function requireAgentHandoff(s: Session, topic: Topic) {
+  if (
+    topic.stance !== "proposed" ||
+    [s.brief, ...(s.decisionQueue ?? [])].some(
+      (card) =>
+        card?.nextTicket === topic.id ||
+        card?.request?.together.includes(topic.id),
+    )
+  )
+    throw new Refusal("Cannot change a decision.");
+  if (userEdits(s).has(topic.id))
+    throw new Refusal("Cannot overwrite a user edit.");
+  const history = s.history.filter((h) => h.topic === topic.id);
+  const origin = history.findLast((h) => h.text.startsWith("[handoff] "));
+  if (
+    history.some((h) => h.who === "user") ||
+    origin?.who !== "agent" ||
+    !origin.text.startsWith("[handoff] user: ")
+  )
+    throw new Refusal("Can only correct an agent handoff.");
 }
 
 function settle(

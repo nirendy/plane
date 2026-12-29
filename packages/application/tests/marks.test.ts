@@ -263,6 +263,17 @@ test("Correcting one handoff erased a shared blocker or user edit → protect th
     text: "Changed the owner",
   });
   expect(withdraw).toThrow("agent handoff");
+  expect(() =>
+    save({ type: "handoff", id: "hose", bring: "Repeat the request." }, 9),
+  ).toThrow("agent handoff");
+  s.history.push({
+    topic: "hose",
+    who: "agent",
+    at: at(9),
+    text: "[handoff] user: Repeat the request.",
+  });
+  expect(withdraw).toThrow("agent handoff");
+  s.history.pop();
   s.history.pop();
   s.history.push({
     topic: "hose",
