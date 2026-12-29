@@ -12,6 +12,7 @@ export function sharedFiles() {
   return {
     path: (thread: string, text: string) =>
       save(`paths/${encodeURIComponent(thread)}`, text),
+    consultations: (text: string) => save("consultations", text),
     waiting: (text: string) => save("waiting", text),
     projects: (text: string) => save("projects", text),
   };

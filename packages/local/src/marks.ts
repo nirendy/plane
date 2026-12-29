@@ -1,3 +1,5 @@
+import { consultations } from "./adapters/t3/consultations";
+import { activeStep } from "@plane/application/work";
 import type { Database } from "bun:sqlite";
 import { paths, type Mark } from "@plane/application/marks";
 import type { ReadingPermit } from "@plane/application/ports";
@@ -118,6 +120,16 @@ function filesKeeper(db: Database, work: WorkKeeper) {
   let shown: Project[] = [];
   return (projects: Project[]) => {
     const sessions = store.sessions();
+    try {
+      const byThread = new Map(sessions.map((s) => [s.threadId, s]));
+      const links = consultations().map((link) => {
+        const source = byThread.get(link.source);
+        return { ...link, step: source ? activeStep(source)(link.at) : null };
+      });
+      write("consultations", links, save.consultations);
+    } catch (e) {
+      console.error(`Consultations: ${String(e)}`);
+    }
     try {
       write("waiting", waitingView(sessions), save.waiting);
     } catch (e) {
