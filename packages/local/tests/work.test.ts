@@ -77,6 +77,10 @@ test("A draft counted as ready and a link without a snapshot disappeared → dis
   const dir = mkdtempSync(join(tmpdir(), "plane-linked-"));
   const path = join(dir, "t3.sqlite");
   const db = new Database(path);
+  const home = process.env.PLANE_HOME;
+  const records = process.env.PLANE_RECORDS;
+  process.env.PLANE_HOME = dir;
+  delete process.env.PLANE_RECORDS;
   try {
     db.run(
       "CREATE TABLE orchestration_v2_projection_threads(thread_id,title,created_at,payload_json)",
@@ -94,6 +98,7 @@ test("A draft counted as ready and a link without a snapshot disappeared → dis
       open,
       { ...open, state: "merged" },
       { title: "Missing state", isDraft: false },
+      { title: "Draft", isDraft: true },
     ].map((snapshot, i) => ({
       host: "example.org",
       repository: "me/garden",
@@ -124,8 +129,12 @@ test("A draft counted as ready and a link without a snapshot disappeared → dis
       ["open", true],
       ["merged", false],
       ["unknown", undefined],
+      ["unknown", false],
     ]);
   } finally {
+    if (home === undefined) delete process.env.PLANE_HOME;
+    else process.env.PLANE_HOME = home;
+    if (records !== undefined) process.env.PLANE_RECORDS = records;
     db.close();
     rmSync(dir, { recursive: true });
   }

@@ -81,8 +81,14 @@ test("Draft and conflicting pulls appeared under requests to merge → keep the 
   expect(task(row(false), row(true)).needsYou).toBe(false);
   const merged = row();
   merged.work.links[0].state = "merged";
-  for (const other of [draft, merged]) {
+  const partial = row(false);
+  partial.work.links[0].state = "unknown";
+  merged.work.links[0].url += "/";
+  expect(waitingView(unknown.session, merged.work)).toEqual([]);
+  for (const other of [draft, merged, partial]) {
     const [first] = reconcilePulls([row(true), other]);
+    const [, last] = reconcilePulls([other, row(true)]);
+    expect(waitingView(last.session, last.work)).toEqual([]);
     expect(waitingView(first.session, first.work)).toEqual([]);
     expect(pathView(first.session, first.work).topics[0].state).not.toBe(
       "waits",

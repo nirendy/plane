@@ -26,17 +26,24 @@ export type Work = {
   chats: ChatLink[];
 };
 export function reconcilePulls(chats: { session: Session; work: Work }[]) {
+  const key = (url: string) => url.replace(/\/$/, "");
   const evidence = new Map<string, Pick<Link, "state" | "ready">>();
   for (const { work } of chats)
     for (const { kind, url, state, ready } of work.links) {
       if (kind !== "pr" || !url) continue;
-      const old = evidence.get(url);
-      if (!old || state === "merged" || old.state === "unknown")
-        evidence.set(url, { state, ready });
-      else if (old.state !== "merged" && state !== "unknown") {
-        if (state === "closed") old.state = "closed";
-        if (ready !== undefined && old.ready !== false) old.ready = ready;
-      }
+      const id = key(url);
+      const old = evidence.get(id);
+      const states = [old?.state, state];
+      evidence.set(id, {
+        state: states.includes("merged")
+          ? "merged"
+          : states.includes("closed")
+            ? "closed"
+            : states.includes("open")
+              ? "open"
+              : "unknown",
+        ready: old?.ready === false ? false : (ready ?? old?.ready),
+      });
     }
   return chats.map(({ session, work }) => ({
     session,
@@ -44,7 +51,7 @@ export function reconcilePulls(chats: { session: Session; work: Work }[]) {
       ...work,
       links: work.links.map((link) =>
         link.kind === "pr" && link.url
-          ? { ...link, ...evidence.get(link.url) }
+          ? { ...link, url: key(link.url), ...evidence.get(key(link.url)) }
           : link,
       ),
     },

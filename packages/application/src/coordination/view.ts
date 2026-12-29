@@ -74,7 +74,7 @@ function waiting(s: Session, t: Topic, work: Work) {
 }
 
 const merge =
-  /^(?:Review the ([\w .-]+) PR\.\s+|Review and )?Merge ((?:[\w.-]+\/)?[\w.-]+) #(\d+)\.(?:\s+|$)/i;
+  /^(?:Review the ([\w .-]+) PR\.\s+|Review and )?Merge ((?:[\w.-]+\/)?[\w.-]+) (?:#|pull request )(\d+)(?:\.(?:\s+|$)|\s*$)/i;
 const pull = /^https?:\/\/[^/]+\/([\w.-]+)\/([\w.-]+)\/pulls?\/(\d+)\/?$/i;
 
 function outstanding(request: string, links: Work["links"]) {

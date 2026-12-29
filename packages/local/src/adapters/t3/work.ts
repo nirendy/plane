@@ -281,9 +281,9 @@ function linkedPulls(db: Database, thread: string) {
 }
 
 function readiness(s: NonNullable<Linked["snapshot"]>) {
-  if (!s.state || s.state === "unknown") return;
   if (
-    s.state !== "open" ||
+    s.state === "closed" ||
+    s.state === "merged" ||
     s.isDraft ||
     s.mergeability === "conflicting" ||
     s.rebaseRequired ||
@@ -291,7 +291,9 @@ function readiness(s: NonNullable<Linked["snapshot"]>) {
     (s.reviewDecision != null && s.reviewDecision !== "approved")
   )
     return false;
-  return s.mergeability === "mergeable" && s.isDraft === false
+  return s.state === "open" &&
+    s.mergeability === "mergeable" &&
+    s.isDraft === false
     ? true
     : undefined;
 }
