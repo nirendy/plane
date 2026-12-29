@@ -61,6 +61,7 @@ export function workKeeper(db: Database) {
           .map((link) => ({ ...link, project: project(link.project) }))
           .sort((a, b) => a.at.localeCompare(b.at)),
         uses: work.uses.map(use),
+        chats: work.chats ?? [],
       };
     },
     async refresh() {

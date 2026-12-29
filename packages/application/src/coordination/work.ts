@@ -1,4 +1,5 @@
 import type { Session } from "@plane/domain/session";
+import type { ChatLink } from "./connections";
 
 export type Link = {
   kind: "pr" | "issue";
@@ -17,7 +18,12 @@ export type Use = {
   thread: string | null;
 };
 type At<T> = T & { at: string };
-export type Work = { title: string; links: At<Link>[]; uses: At<Use>[] };
+export type Work = {
+  title: string;
+  links: At<Link>[];
+  uses: At<Use>[];
+  chats: ChatLink[];
+};
 export function stepsView(s: Session, { links, uses }: Work) {
   const steps = (s.steps ?? []).toSorted(
     (a, b) =>

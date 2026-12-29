@@ -1,7 +1,9 @@
 import { Database } from "bun:sqlite";
+import type { ChatLink } from "@plane/application/connections";
 import type { Link, Use } from "@plane/application/work";
 import type { Records, Rule } from "../records";
 import { statePath } from "./activity";
+import { chatLinks } from "./chats";
 
 type Words = Record<string, string>;
 export type Pull = {
@@ -24,6 +26,7 @@ export type Found = {
   pulls: Pull[];
   issues: { rule: string; at: string; words: Words }[];
   uses: FoundUse[];
+  chats?: ChatLink[];
 };
 type Linked = {
   host: string;
@@ -120,6 +123,7 @@ export function chatWork(
         );
     return {
       ...chat,
+      chats: shown(chatLinks(db, thread, chat.began)),
       pulls: shown([
         ...chat.pulls,
         ...replies.flatMap(({ at, text }) => mentioned(at, text ?? "")),
