@@ -1,13 +1,19 @@
 import type { Database } from "bun:sqlite";
 import { paths, type Mark } from "@plane/application/marks";
-import { pathReader } from "@plane/application/reader";
+import type { ReadingPermit } from "@plane/application/ports";
+import { pathReader, stepReader } from "@plane/application/reader";
 import { pathView, waitingView } from "@plane/application/view";
 import { smallModel } from "./adapters/codex";
 import { sharedFiles } from "./adapters/files";
 import { askToRead } from "./adapters/permit";
 import { knownProjects } from "./adapters/projects";
 import { openStore, readingLog, sqliteSessions } from "./adapters/sqlite";
-import { endedSince, lastHeard, saidAfter } from "./adapters/t3/runs";
+import {
+  endedSince,
+  everythingSaid,
+  lastHeard,
+  saidAfter,
+} from "./adapters/t3/runs";
 
 const day = 86_400_000;
 
@@ -30,36 +36,84 @@ export async function watch() {
   await Promise.all([keepPaths(db), keepFiles(db)]);
 }
 
-async function keepFiles(db: Database) {
+export async function update(threads: string[]) {
+  const db = openStore();
   const store = sqliteSessions(db);
-  const save = sharedFiles();
-  const seen = new Map<string, number>();
-  let waited = "";
-  for (;;) {
-    const sessions = store.sessions();
+  const read = steps(db, () => Promise.resolve());
+  const until = new Date().toISOString();
+  const count = { read: 0, kept: 0, failed: 0 };
+  await eachOf(store.sessions(), async ({ threadId: thread, steps: old }) => {
+    if (!thread || (threads.length && !threads.includes(thread))) return;
     try {
-      const waits = JSON.stringify(waitingView(sessions));
-      if (waits !== waited) save.waiting(waits);
-      waited = waits;
+      await askToRead(thread);
+      if (!old) await read({ thread, until });
+      count[old ? "kept" : "read"]++;
     } catch (e) {
-      console.error(`What waits for the user: ${String(e)}`);
+      count.failed++;
+      console.error(`${thread}: ${String(e)}`);
     }
-    for (const s of sessions)
-      if (s.threadId && seen.get(s.id) !== s.revision) {
-        try {
-          save.path(s.threadId, JSON.stringify(pathView(s)));
-          seen.set(s.id, s.revision);
-        } catch (e) {
-          console.error(`${s.threadId}: ${String(e)}`);
-        }
-      }
+  });
+  filesKeeper(db)();
+  console.log(JSON.stringify(count));
+}
+
+const steps = (db: Database, permit: ReadingPermit) =>
+  stepReader({
+    path: paths(sqliteSessions(db)),
+    everything: everythingSaid,
+    ask: smallModel,
+    permit,
+  });
+
+async function keepFiles(db: Database) {
+  const save = filesKeeper(db);
+  for (;;) {
+    save();
     await Bun.sleep(3_000);
   }
 }
 
+function filesKeeper(db: Database) {
+  const store = sqliteSessions(db);
+  const save = sharedFiles();
+  const seen = new Map<string, number>();
+  const written = new Map<string, string>();
+  const write = (
+    name: string,
+    value: unknown,
+    keep: (text: string) => void,
+  ) => {
+    const text = JSON.stringify(value);
+    if (written.get(name) !== text) keep(text);
+    written.set(name, text);
+  };
+  return () => {
+    const sessions = store.sessions();
+    try {
+      write("waiting", waitingView(sessions), save.waiting);
+    } catch (e) {
+      console.error(`What waits for the user: ${String(e)}`);
+    }
+    for (const s of sessions) {
+      const thread = s.threadId;
+      if (thread && seen.get(s.id) !== s.revision) {
+        try {
+          const view = pathView(s);
+          write(thread, view, (text) => save.path(thread, text));
+          seen.set(s.id, s.revision);
+        } catch (e) {
+          console.error(`${thread}: ${String(e)}`);
+        }
+      }
+    }
+  };
+}
+
 async function keepPaths(db: Database) {
+  const path = paths(sqliteSessions(db));
+  const read = steps(db, askToRead);
   const follow = pathReader({
-    path: paths(sqliteSessions(db)),
+    path,
     heard: lastHeard,
     said: saidAfter,
     ask: smallModel,
@@ -76,6 +130,8 @@ async function keepPaths(db: Database) {
       try {
         for (const problem of await follow(turn))
           console.error(`${turn.thread}: ${problem}`);
+        const s = path.at(turn.thread);
+        if (s && !s.steps) await read(turn);
         failed.delete(turn.thread);
       } catch (e) {
         console.error(`${turn.thread}: ${String(e)}`);
@@ -85,4 +141,14 @@ async function keepPaths(db: Database) {
     }
     await Bun.sleep(10_000);
   }
+}
+
+async function eachOf<T>(items: T[], work: (item: T) => Promise<unknown>) {
+  const left = [...items];
+  await Promise.all(
+    Array.from({ length: 4 }, async () => {
+      for (let item = left.shift(); item !== undefined; item = left.shift())
+        await work(item);
+    }),
+  );
 }

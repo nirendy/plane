@@ -7,7 +7,7 @@ export const askToRead: ReadingPermit = async (thread) => {
     await inTemporaryFolder((dir) =>
       command(["sh", "-c", `${check} "$1" >/dev/null`, "sh", thread], {
         dir,
-        timeout: 30_000,
+        timeout: 90_000,
       }),
     );
 };

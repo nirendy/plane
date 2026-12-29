@@ -29,6 +29,16 @@ export type Requirement = {
   topic: string | null;
   check?: { state: (typeof checkStates)[number]; note: string };
 };
+export type Step = {
+  id: string;
+  label: string;
+  note: string;
+  role: "main" | "side" | "other";
+  from: string | null;
+  state: "done" | "open";
+  visits: { message: number; at: string }[];
+  topics: string[];
+};
 export type FlowAction =
   | { type: "agreeMeasures" }
   | { type: "reviseMeasures" }
@@ -99,6 +109,7 @@ export type Session = {
   goal?: Goal;
   requirements?: Requirement[];
   routes?: Record<string, Route>;
+  steps?: Step[];
 
   id: string;
   title: string;

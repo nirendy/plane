@@ -1,0 +1,81 @@
+import type { Session } from "@plane/domain/session";
+
+type Link = {
+  kind: "pr" | "issue";
+  project: string;
+  label: string;
+  title: string;
+  url: string | null;
+  state: "open" | "merged" | "closed" | "unknown";
+};
+type Use = {
+  kind: "workflow" | "skill" | "pattern" | "tenet" | "subagent";
+  name: string;
+  how: "used" | "read";
+  file: string | null;
+  url: string | null;
+  thread: string | null;
+};
+type At<T> = T & { at: string };
+export type Work = { title: string; links: At<Link>[]; uses: At<Use>[] };
+export function stepsView(s: Session, { links, uses }: Work) {
+  const steps = (s.steps ?? []).toSorted(
+    (a, b) =>
+      (a.visits[0]?.message ?? Infinity) - (b.visits[0]?.message ?? Infinity) ||
+      Number(a.role !== "main") - Number(b.role !== "main"),
+  );
+  const active = activeStep(s);
+  const now = steps.find((x) => x.state === "open" && !x.visits.length);
+  const last = active("9");
+  const topics = new Set(steps.flatMap((x) => x.topics));
+  const opened = s.topics
+    .filter((t) => t.parent && !topics.has(t.id))
+    .map((t) => ({
+      id: t.id,
+      at: s.history.find((h) => h.topic === t.id)?.at ?? "",
+    }));
+  return steps.map(({ visits, ...step }) => {
+    const here = ({ at }: { at: string }) => active(at) === step.id;
+    return {
+      ...step,
+      now: step.state === "open" && step.id === (now?.id ?? last),
+      since: visits[0]?.at ?? s.history.at(-1)?.at ?? "",
+      message: visits[0]?.message ?? null,
+      topics: [...step.topics, ...opened.filter(here).map((t) => t.id)],
+      links: links.filter(here).map(untimed),
+      uses: strongest(uses.filter(here)).map(untimed),
+    };
+  });
+}
+
+function untimed<T extends { at: string }>(item: T) {
+  const rest: Omit<T, "at"> & { at?: string } = { ...item };
+  delete rest.at;
+  return rest;
+}
+
+function activeStep(s: Session) {
+  const turns = (s.steps ?? [])
+    .flatMap(({ id, role, visits }) =>
+      visits.map(({ at }) => ({ id, at, main: role === "main" })),
+    )
+    .sort(
+      (a, b) => a.at.localeCompare(b.at) || Number(a.main) - Number(b.main),
+    );
+  return (at: string) =>
+    (turns.findLast((turn) => turn.at <= at) ?? turns[0])?.id ?? null;
+}
+
+function strongest(uses: At<Use>[]) {
+  const kept = new Map<string, At<Use>>();
+  for (const use of uses) {
+    const key = [use.kind, use.name, use.thread].join("\n");
+    if (kept.get(key)?.how !== "used") kept.set(key, use);
+  }
+  return [...kept.values()];
+}
+
+const projectOf = (s: Pick<Session, "group">) => s.group.split(" / ")[0];
+
+export const projectsOf = (s: Session, { links }: Work) =>
+  [...new Set([projectOf(s), ...links.map((l) => l.project)])].filter(Boolean);

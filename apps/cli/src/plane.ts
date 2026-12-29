@@ -3,7 +3,7 @@ import { parseArgs } from "node:util";
 import { checklist, outline } from "@plane/application/outline";
 import type { Mark } from "@plane/application/marks";
 import { checkStates, type Session } from "@plane/domain/session";
-import { localPath, watch } from "@plane/local/marks";
+import { localPath, update, watch } from "@plane/local/marks";
 import { exchange } from "./agent";
 
 const usage = `Keep the path of this conversation while you work. The user and other agents read it.
@@ -29,6 +29,7 @@ try {
   if (["read", "publish", "resume", "finish"].includes(verb))
     await exchange([verb, ...rest]);
   else if (verb === "watch") await watch();
+  else if (verb === "update") await update(rest);
   else if (verb === "--help") console.log(usage);
   else {
     const thread = process.env.T3CODE_THREAD_ID;
