@@ -58,6 +58,17 @@ export function projectsView(chats: Known[], described: Project[] = []) {
     chats.flatMap((chat) => memberships(chat, owned)),
     (m) => m.project,
   );
+  const ready = new Map<string, boolean>();
+  for (const { work } of chats)
+    for (const link of work.links)
+      if (link.kind === "pr" && link.url && link.ready !== undefined)
+        ready.set(
+          link.url,
+          ready.get(link.url) !== false && link.state === "open" && link.ready,
+        );
+  for (const { task } of tasks.values())
+    if (task.kind === "pr")
+      task.needsYou &&= !!task.url && ready.get(task.url) === true;
   const about = new Map(described.map((project) => [project.name, project]));
   return [...new Set([...owned.keys(), ...members.keys(), ...about.keys()])]
     .map((project) => ({

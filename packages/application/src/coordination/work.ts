@@ -5,6 +5,7 @@ export type Link = {
   kind: "pr" | "issue";
   project: string;
   label: string;
+  ready?: boolean;
   title: string;
   url: string | null;
   state: "open" | "merged" | "closed" | "unknown";

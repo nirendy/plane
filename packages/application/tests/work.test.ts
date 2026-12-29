@@ -45,6 +45,35 @@ const work = (title: string, minute: number): Work => ({
   ],
 });
 
+test("Draft and conflicting pulls appeared under requests to merge → keep the links, not the prompts", () => {
+  const row = (ready?: boolean) => {
+    const w = work("Garden", 1);
+    if (ready !== undefined) w.links[0].ready = ready;
+    return {
+      session: chat(String(ready), [
+        {
+          type: "open",
+          id: "hose",
+          question: "Which?",
+          under: "root",
+          detour: false,
+        },
+        { type: "handoff", id: "hose", bring: "Merge garden #1." },
+      ]),
+      work: w,
+    };
+  };
+  const task = (...chats: ReturnType<typeof row>[]) =>
+    projectsView(chats)[0].tasks[0];
+  expect(task(row(false)).needsYou).toBe(false);
+  expect(task(row()).needsYou).toBe(false);
+  expect(task(row(true)).needsYou).toBe(true);
+  expect(task(row(true), row()).needsYou).toBe(true);
+  expect(task(row(), row(true)).needsYou).toBe(true);
+  expect(task(row(true), row(false)).needsYou).toBe(false);
+  expect(task(row(false), row(true)).needsYou).toBe(false);
+});
+
 test("Work done on a side way showed at the main step before it, and steps the user had passed stayed open → follow each visit and close what was passed", () => {
   const steps = [
     step("hose", [1, 5]),

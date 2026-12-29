@@ -77,7 +77,9 @@ export function workKeeper(db: Database) {
               title: now.title,
               pulls: [
                 ...now.pulls,
-                ...old.found.pulls.filter((pull) => !pull.linked),
+                ...old.found.pulls.filter(
+                  (pull) => !pull.linked && !pull.attached,
+                ),
               ],
             },
           });
@@ -157,7 +159,7 @@ export function workKeeper(db: Database) {
             ? known.opened >= work.began &&
               Date.parse(told.at) - Date.parse(known.opened) < tellingTime
             : snapshot);
-      if (!here) return [];
+      if (!here && !seen.some((x) => x.attached)) return [];
       const name = repository.split("/")[1];
       return [
         {
@@ -166,6 +168,7 @@ export function workKeeper(db: Database) {
           label: `${name} #${number}`,
           title: known?.title ?? snapshot?.title ?? "",
           state: known?.state ?? snapshot?.state ?? "unknown",
+          ready: snapshot?.ready,
           url,
           at: known?.opened ?? pull.at,
         },
