@@ -14,7 +14,8 @@
     "happy-dom": "21.0.4"
   },
   "scripts": {
-    "check": "tsc -p tsconfig.json && tsc -p src/browser",
+    "check": "tsc-rs -p tsconfig.json && tsc-rs -p src/browser",
+    "check:official": "tsc -p tsconfig.json && tsc -p src/browser",
     "test": "bun test ./tests"
   }
 }
