@@ -1,8 +1,12 @@
 import { expect, test } from "bun:test";
 import type { Mark } from "@plane/domain/marks";
-import type { Session, Step } from "@plane/domain/session";
+import type { Attention, Session, Step } from "@plane/domain/session";
 import { mark, start } from "@plane/domain/marks";
-import { pathView, waitingView } from "../src/coordination/view";
+import {
+  groupedRequests,
+  pathView,
+  waitingView,
+} from "../src/coordination/view";
 import { projectsView } from "../src/coordination/tasks";
 import { reconcilePulls, stepsView, type Work } from "../src/coordination/work";
 
@@ -237,4 +241,115 @@ test("Changing topics hid a missing request → show its step until the request 
     { at: at(10), heard: null },
   );
   expect(hose(done).state).toBe("done");
+});
+
+test("A minor release and a costly delay both asked for attention → keep the decision with its trade-offs without another merge prompt", () => {
+  const w = work("Garden", 1);
+  w.links[0].ready = true;
+  const s = chat("a", [
+    {
+      type: "open",
+      id: "hose",
+      question: "Replace the hose?",
+      under: "root",
+      detour: false,
+    },
+    { type: "handoff", id: "hose", bring: "Merge garden #1." },
+  ]);
+  const now = { at: at(15), heard: null };
+  const attention: Attention = {
+    level: "later",
+    priority: "high",
+    blocked: "Replacing the hose.",
+    delay: "Watering can continue by hand.",
+    recommendation: "Replace it.",
+    fallback: "Keep the can.",
+    alternative: "Repair it.",
+    tradeoffs: [
+      { axis: "Cost", recommended: "New hose", alternative: "One patch" },
+    ],
+    tenets: [
+      {
+        id: "reliability",
+        stance: "supports",
+        reason: "Avoid a second leak.",
+        source: "Garden plan",
+      },
+      {
+        id: "reuse",
+        stance: "conflicts",
+        reason: "The old hose may be repairable.",
+        source: "Garden plan",
+      },
+    ],
+  };
+  const assess = (level: string) =>
+    ({
+      type: "assess",
+      id: "hose",
+      attention: { ...attention, level },
+    }) as const;
+  const later = mark(s, assess("later"), now);
+  const legacy = { session: { ...s, id: "b", threadId: "b" }, work: w };
+  const rows = projectsView([{ session: later, work: w }, legacy]).flatMap(
+    (p) => p.tasks,
+  );
+  expect(
+    rows.filter((q) => q.needsYou).map((q) => [q.topic, q.attention]),
+  ).toEqual([["hose", attention]]);
+  expect(rows.some((q) => q.kind === "pr" && !q.needsYou)).toBe(true);
+  expect(waitingView(later, w)[0].asked).toBe(at(9));
+  expect(waitingView(later, w)[0].pulls).toEqual([w.links[0].url!]);
+  expect(pathView(later, w).topics[0].attention).toEqual(attention);
+  expect(() => mark(later, assess("agent"), now)).toThrow(
+    "Assess the current owner",
+  );
+  const refocus = mark(
+    later,
+    { type: "return", id: "hose" },
+    { at: at(17), heard: at(16) },
+  );
+  expect(waitingView(refocus, w)[0].asked).toBe(at(9));
+  const urgent = mark(
+    later,
+    {
+      ...assess("now"),
+      attention: {
+        ...attention,
+        level: "now",
+        delay: "Plants dry out before tomorrow.",
+      },
+    },
+    now,
+  );
+  expect(waitingView(urgent, w)[0].attention?.raised).toBe(now.at);
+  const also = { session: { ...urgent, id: "c", threadId: "c" }, work: w };
+  const both = [{ session: later, work: w }, legacy, also];
+  expect(
+    groupedRequests(both).flatMap((row) =>
+      row.asks.map((q) => q.ticket.thread),
+    ),
+  ).toEqual(["c"]);
+  expect(
+    projectsView(both)
+      .flatMap((p) => p.tasks.filter((t) => t.needsYou))
+      .map((t) => t.attention?.level),
+  ).toEqual(["now"]);
+  w.links[0].state = "merged";
+  expect(waitingView(urgent, w)).toEqual([]);
+  expect(pathView(urgent, w).topics[0].attention).toBeUndefined();
+  const back = mark(
+    later,
+    { type: "withdraw", id: "hose", reason: "No change needed." },
+    now,
+  );
+  const own = mark(back, assess("agent"), now);
+  expect(pathView(own).topics[0].attention?.level).toBe("agent");
+  expect(waitingView(own)).toEqual([]);
+  const next = mark(
+    own,
+    { type: "handoff", id: "hose", bring: "Choose a length." },
+    now,
+  );
+  expect(waitingView(next)[0].attention).toBeUndefined();
 });

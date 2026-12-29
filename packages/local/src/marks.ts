@@ -8,7 +8,11 @@ import {
   stepReader,
   recoverRequests,
 } from "@plane/application/reader";
-import { pathView, waitingView } from "@plane/application/view";
+import {
+  groupedRequests,
+  pathView,
+  waitingView,
+} from "@plane/application/view";
 import { projectsView, type Project } from "@plane/application/tasks";
 import { userMessages } from "./adapters/t3/chats";
 import { smallModel } from "./adapters/codex";
@@ -167,7 +171,12 @@ function filesKeeper(db: Database, work: WorkKeeper) {
     try {
       write(
         "waiting",
-        sessions.flatMap((s) => waitingView(s, workOf.get(s.id))),
+        [
+          ...groupedRequests(chats).flatMap(({ asks }) =>
+            asks.map(({ ticket }) => ticket),
+          ),
+          ...sessions.flatMap((s) => (workOf.has(s.id) ? [] : waitingView(s))),
+        ],
         save.waiting,
       );
       waitingFor = current;

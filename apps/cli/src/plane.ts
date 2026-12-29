@@ -16,7 +16,8 @@ plane open "question" [--detour] [--under ID]
 plane close ID "what you chose, over what, and why"
 plane park ID "what would bring it back"
 plane return ID
-plane handoff ID "what the user must do"
+plane handoff ID "what the user must do" [ASSESSMENT_JSON]
+plane assess ID ASSESSMENT_JSON
 plane revise ID "clearer question" "same action with context"
 plane withdraw ID "evidence that the user no longer needs to act"
 plane delegate ID THREAD "what to bring back"
@@ -26,7 +27,10 @@ plane check NUMBER ${checkStates.join("|")} "where the user can see it, what is 
 Run related before you plan a change or choose an approach. It takes about 20 seconds and lists connected chats, open pull requests, earlier answers, decisions and patterns. Check what you use, and tell the user what changed your plan.
 Open the main question of the conversation first. State the goal again when a request no longer fits it, and show the user the new words. A new question goes under the current one, so add --under root for a separate one.
 Mark a new question, a choice, a detour or something the user must do. Do not mark your own steps.
-Hand off only a decision or action that still blocks the work and only the user can take. Name the choice and what it changes. Check the latest reply and live result first.
+Check the latest reply and live result first. Apply Pareto: hand off only actions the user alone must take. Use now only if an important outcome stops or waiting costs something. Use later if work can continue. For a safe default within your authority, assess an agent topic as agent instead. No assessment means not triaged, never urgent by default.
+Give the assessment with a new handoff, or assess an existing one without asking again. Changing urgency does not change the owner or grant approval.
+ASSESSMENT_JSON: {"level":"now|later|agent","priority":"high|normal|low","blocked":"which outcome stops","delay":"cost of waiting","recommendation":"preferred choice","fallback":"without a reply","alternative":"other choice","tradeoffs":[{"axis":"what matters","recommended":"gain or cost","alternative":"gain or cost"}],"tenets":[{"id":"checked ID","stance":"supports|conflicts","reason":"why","source":"where to verify"}],"gap":"what the tenets leave open"}
+Cite accepted tenets on both sides. Omit gap if none. If none apply use an empty list and explain the gap. Never invent a conflict.
 Revise wording without asking again. For a different action, hand off again. Withdraw a mistaken or obsolete ask back to the agent, never an unanswered decision. Withdrawal is not approval. Close only what needs nothing more from anyone.
 Start a handoff with the action. Ask for a merge in a sentence of its own, "Merge REPOSITORY #NUMBER.", so a reader can tell when it is done.
 Add each thing the user asks you to build or change, in their words. It works only when they can use it today. An answer, a plan or an unmerged change is not enough. A rule for agents works only after you saw them follow it. Drop a request only when the user changed their mind.
@@ -104,6 +108,19 @@ function parse(s: Session | undefined): Mark {
       return { type: "park", id: first, until: second };
     case "return 1":
       return { type: "return", id: first };
+    case "assess 2":
+      return {
+        type: "assess",
+        id: first,
+        attention: JSON.parse(second) as unknown,
+      };
+    case "handoff 3":
+      return {
+        type: "handoff",
+        id: first,
+        bring: second,
+        attention: JSON.parse(third) as unknown,
+      };
     case "handoff 2":
       return { type: "handoff", id: first, bring: second };
     case "revise 3":

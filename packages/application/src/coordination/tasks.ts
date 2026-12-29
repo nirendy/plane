@@ -1,5 +1,5 @@
-import type { Session } from "@plane/domain/session";
-import { requests } from "./view";
+import type { Attention, Session } from "@plane/domain/session";
+import { groupedRequests } from "./view";
 import {
   activeStep,
   projectOf,
@@ -15,6 +15,8 @@ type Task = {
   label: string;
   url: string | null;
   needsYou: boolean;
+  attention?: Attention;
+  topic?: string;
   since: string;
   threads: { id: string; title: string }[];
   step: string | null;
@@ -44,7 +46,7 @@ const nowhere = "No project";
 export function projectsView(chats: Known[], described: Project[] = []) {
   const tasks = new Map<string, Owned>();
   const merges = new Set<string>();
-  for (const { key, project, task } of chats.flatMap((chat) =>
+  for (const { key, project, task } of groupedRequests(chats).flatMap((chat) =>
     openTasks(chat, merges),
   )) {
     const same = tasks.get(key);
@@ -107,7 +109,10 @@ function memberships({ session: s, work }: Known, busy: Map<string, unknown>) {
 
 const partOf = (s: Session) => s.group.split(" / ")[1] ?? null;
 
-function openTasks({ session: s, work }: Known, merges: Set<string>) {
+function openTasks(
+  { session: s, work, asks }: ReturnType<typeof groupedRequests>[number],
+  merges: Set<string>,
+) {
   const threads = [{ id: s.threadId ?? "", title: work.title }];
   const active = activeStep(s);
   const projectAt = (step: string | null) =>
@@ -133,7 +138,10 @@ function openTasks({ session: s, work }: Known, merges: Set<string>) {
     );
   const own = (
     key: string,
-    task: Pick<Task, "kind" | "title" | "label" | "since" | "step">,
+    task: Pick<
+      Task,
+      "kind" | "title" | "label" | "since" | "step" | "attention" | "topic"
+    >,
   ): Owned => ({
     key: `${s.id} ${key}`,
     project: projectAt(task.step),
@@ -141,14 +149,16 @@ function openTasks({ session: s, work }: Known, merges: Set<string>) {
   });
   return [
     ...links,
-    ...requests(s, work).flatMap(({ ticket: q, pulls }) => {
-      if (pulls.length) {
+    ...asks.flatMap(({ ticket: q, pulls }) => {
+      if (pulls.length && !q.attention) {
         for (const url of pulls) merges.add(url);
         return [];
       }
       return own(q.topic, {
         kind: "question",
         title: q.question,
+        topic: q.topic,
+        ...(q.attention ? { attention: q.attention } : {}),
         label: "",
         since: q.asked,
         step:

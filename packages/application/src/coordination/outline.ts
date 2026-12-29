@@ -16,6 +16,9 @@ export function outline(s: Session, under: string | null = null, depth = 0) {
         ...(t.id === s.focus ? ["current"] : []),
         t.parent ? t.state : "main question",
         ...(waits ? [`waits for the user: ${t.next}`] : []),
+        ...(s.routes?.[t.id]?.attention?.level === "agent"
+          ? ["agent handles"]
+          : []),
         ...(last && last.startsWith("[withdraw] ") ? [last] : []),
         t.question,
       ].join(" | ");

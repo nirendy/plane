@@ -197,6 +197,9 @@ export function applyUser(
       return {
         ...next,
         topics,
+        routes: s.routes?.[a.id]?.attention
+          ? { ...s.routes, [a.id]: { ...s.routes[a.id], attention: undefined } }
+          : s.routes,
         history: log(
           event.at,
           s,
@@ -240,7 +243,10 @@ export function applyAgent(
     if (old) {
       if (s.routes && Object.hasOwn(s.routes, old.id))
         check(
-          old.state === t.state && old.parent === t.parent,
+          old.state === t.state &&
+            old.parent === t.parent &&
+            (!s.routes[old.id].attention ||
+              (old.question === t.question && old.next === t.next)),
           "Cannot silently move or close a routed topic",
         );
       check(old.stance === "proposed", "Cannot change a human decision");

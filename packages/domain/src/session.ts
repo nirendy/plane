@@ -10,7 +10,26 @@ export type Topic = {
   source: string;
   importance: "normal" | "high" | "low";
 };
+export type Attention = {
+  level: "now" | "later" | "agent";
+  priority: Topic["importance"];
+  raised?: string;
+  blocked: string;
+  delay: string;
+  recommendation: string;
+  fallback: string;
+  alternative: string;
+  tradeoffs: { axis: string; recommended: string; alternative: string }[];
+  tenets: {
+    id: string;
+    stance: "supports" | "conflicts";
+    reason: string;
+    source: string;
+  }[];
+  gap?: string;
+};
 export type Route = {
+  attention?: Attention;
   scope: "in" | "unclear" | "outside";
   owner: "user" | "agent" | "none";
   revisit: string;

@@ -61,6 +61,18 @@ export function pathReader(ports: {
           throw new Refusal(`Unknown project: ${m.name}`);
         if (m.type !== "open" && "id" in m && own.has(m.id))
           throw new Refusal(`The agent marked ${m.id} itself.`);
+        if (m.type === "handoff") {
+          const current = path.at(thread);
+          const route = current?.routes?.[m.id];
+          if (
+            route?.attention &&
+            (current?.focus !== m.id ||
+              !now.heard ||
+              now.heard <= (route.asked ?? after) ||
+              current?.topics.find((t) => t.id === m.id)?.next === m.bring)
+          )
+            throw new Refusal(`The agent assessed ${m.id} itself.`);
+        }
         path.save(thread, m, now);
       } catch (e) {
         if (!(e instanceof Refusal)) throw e;
@@ -108,11 +120,20 @@ const names = (projects: string[]) => projects.map((p) => p.split(":")[0]);
 
 type ReaderMark = Exclude<
   Mark,
-  { type: "delegate" | "revise" | "withdraw" | "goal" | "check" | "steps" }
+  {
+    type:
+      | "assess"
+      | "delegate"
+      | "revise"
+      | "withdraw"
+      | "goal"
+      | "check"
+      | "steps";
+  }
 >;
 const fields: {
   [T in ReaderMark["type"]]: Record<
-    Exclude<keyof Extract<ReaderMark, { type: T }>, "type">,
+    Exclude<keyof Extract<ReaderMark, { type: T }>, "type" | "attention">,
     "string" | "boolean"
   >;
 } = {
@@ -216,6 +237,7 @@ function isMark(value: unknown): value is ReaderMark {
   const words = Object.entries(fields).find(([type]) => type === value.type);
   return Boolean(
     words &&
+      !("attention" in value) &&
       Object.entries(words[1]).every(
         ([name, kind]) => typeof Reflect.get(value, name) === kind,
       ),
@@ -250,7 +272,7 @@ Rules:
 - Use the fewest marks that keep the path true. Usually that is one or two. When the same topic goes on and nothing changed, or the path already says it, answer with no marks. A follow-up, a correction or a detail of the current topic is not a new topic.
 - Never open a topic for the agent's own steps.
 - The main question stays open and cannot be closed, parked or handed off. When it is the current topic and something is left for the user, open a topic for that first.
-- Hand off only when the latest messages show that progress needs an action only the user can take. Say what the choice changes. An offer, an optional test, a draft or a check the agent can do is not a handoff.
+- Hand off only when the latest messages show that progress needs an action only the user can take. Say what the choice changes. An offer, an optional test, a draft or a check the agent can do is not a handoff. When a safe default lets the agent handle it, keep it with the agent. Do not turn an assessment into a new handoff or guess the urgency of unassessed work.
 - Keep unanswered decisions open. Do not repeat an ask the user answered or the agent withdrew. A reply on another topic is not an answer.
 - Look at each request in the user's messages. Add a want when nothing under "Asked for" covers it. A question, an answer to the agent or a single step such as a merge, an install or a new try is not a want. Never add what only the agent suggested.
 - Close only what the messages show is finished, and only topics that are open. Close the topics under it first.
