@@ -14,13 +14,16 @@ plane close ID "what you chose, over what, and why"
 plane park ID "what would bring it back"
 plane return ID
 plane handoff ID "what the user must do"
+plane revise ID "clearer question" "same action with context"
+plane withdraw ID "evidence that the user no longer needs to act"
 plane delegate ID THREAD "what to bring back"
 plane goal "what the user wants from this conversation"
 plane want "what the user asked for"
 plane check NUMBER ${checkStates.join("|")} "where the user can see it, what is missing, or why it was dropped"
 Open the main question of the conversation first. State the goal again when a request no longer fits it, and show the user the new words. A new question goes under the current one, so add --under root for a separate one.
 Mark a new question, a choice, a detour or something the user must do. Do not mark your own steps.
-Close only what needs nothing more from anyone. Hand off a pull request to merge, a review or a question for the user.
+Hand off only a decision or action that still blocks the work and only the user can take. Name the choice and what it changes. Check the latest reply and live result first.
+Revise wording without asking again. For a different action, hand off again. Withdraw a mistaken or obsolete ask back to the agent, never an unanswered decision. Withdrawal is not approval. Close only what needs nothing more from anyone.
 Start a handoff with the action. Ask for a merge in a sentence of its own, "Merge REPOSITORY #NUMBER.", so a reader can tell when it is done.
 Add each thing the user asks you to build or change, in their words. It works only when they can use it today. An answer, a plan or an unmerged change is not enough. A rule for agents works only after you saw them follow it. Drop a request only when the user changed their mind.
 What you mark stays. After your reply, a reader adds topics and requests that you missed. It cannot check a request, so do that yourself.`;
@@ -77,6 +80,10 @@ function parse(s: Session | undefined): Mark {
       return { type: "return", id: first };
     case "handoff 2":
       return { type: "handoff", id: first, bring: second };
+    case "revise 3":
+      return { type: "revise", id: first, question: second, bring: third };
+    case "withdraw 2":
+      return { type: "withdraw", id: first, reason: second };
     case "delegate 3":
       return { type: "delegate", id: first, thread: second, bring: third };
     case "goal 1":

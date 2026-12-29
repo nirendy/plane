@@ -197,3 +197,78 @@ test("Requests the user still lacked disappeared under a closed topic, and later
     undefined,
   ]);
 });
+
+test("A mistaken handoff needed a reply before it could be taken back → correct the ask without answering it or settling its children", () => {
+  const { save, get } = setup();
+  save(open("root"));
+  save(open("hose"));
+  save({ type: "handoff", id: "hose", bring: "Approve it." }, 5);
+  save(open("tap", "hose"), 6);
+  save({ type: "handoff", id: "tap", bring: "Choose a tap." }, 7);
+  save(
+    {
+      type: "revise",
+      id: "hose",
+      question: "How long should the hose be?",
+      bring: "Choose the hose length.",
+    },
+    10,
+  );
+  expect(get().topics[1].question).toBe("How long should the hose be?");
+  expect(get().topics[1].next).toBe("Choose the hose length.");
+  expect(get().routes?.hose.asked).toBe(at(5));
+  const withdraw: Mark = {
+    type: "withdraw",
+    id: "hose",
+    reason: "Length is already in the plan.",
+  };
+  save(withdraw, 11);
+  expect(get().routes?.hose.owner).toBe("agent");
+  expect(get().topics[1].state).toBe("open");
+  expect(get().routes?.tap.owner).toBe("user");
+  expect(() => save(withdraw, 12)).toThrow("not waiting");
+});
+
+test("Correcting one handoff erased a shared blocker or user edit → protect the original decision", () => {
+  const { save, get } = setup();
+  save(open("root"));
+  for (const id of ["hose", "tap"]) {
+    save(open(id));
+    save({ type: "handoff", id, bring: "Choose a size." }, 5);
+  }
+  const s = get();
+  const withdraw = () =>
+    save({ type: "withdraw", id: "hose", reason: "Size is listed." }, 10);
+  s.brief = {
+    phase: "Plan",
+    status: "Waiting",
+    next: "Order",
+    nextTicket: "tap",
+    request: {
+      question: "Which size?",
+      why: "Fit both",
+      timing: "blocker",
+      together: ["hose"],
+    },
+  };
+  expect(withdraw).toThrow("decision");
+  delete s.brief;
+  s.topics[1].stance = "confirmed";
+  expect(withdraw).toThrow("decision");
+  s.topics[1].stance = "proposed";
+  s.history.push({
+    topic: "hose",
+    who: "user",
+    at: at(7),
+    text: "Changed the owner",
+  });
+  expect(withdraw).toThrow("agent handoff");
+  s.history.pop();
+  s.history.push({
+    topic: "hose",
+    who: "user",
+    at: at(8),
+    text: '[edit] {"question":"Which size?"}',
+  });
+  expect(withdraw).toThrow("user edit");
+});
