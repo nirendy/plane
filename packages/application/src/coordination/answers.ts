@@ -18,9 +18,9 @@ const oneTask =
 const more = /[?,;&\n]|\. | (or|and|then|with|also) /;
 const judgement = /merg|approv|decide|confirm|review|say|tell|whether/;
 
-export function quickAnswers(request: string) {
+export function quickAnswers(request: string, confirmedMerge: boolean) {
   const text = request.toLowerCase();
-  if (oneMerge.test(text)) return merge;
+  if (oneMerge.test(text)) return confirmedMerge ? merge : [];
   if (more.test(text)) return [];
   if (oneDecision.test(text)) return yesOrNo;
   return oneTask.test(text) && !judgement.test(text) ? task : [];

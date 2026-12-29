@@ -1,5 +1,5 @@
 import type { Requirement, Route, Session, Step, Topic } from "../session";
-import { newSession, newTopic } from "../topics";
+import { newSession, newTopic, userEdits } from "../topics";
 import { inherited } from "./goals";
 import { withSteps } from "./steps";
 
@@ -15,6 +15,8 @@ export type Mark =
   | { type: "park"; id: string; until: string }
   | { type: "return"; id: string }
   | { type: "handoff"; id: string; bring: string }
+  | { type: "revise"; id: string; question: string; bring: string }
+  | { type: "withdraw"; id: string; reason: string }
   | { type: "delegate"; id: string; thread: string; bring: string }
   | { type: "project"; name: string }
   | { type: "goal"; goal: string }
@@ -59,10 +61,42 @@ export function mark(s: Session, m: Mark, now: Moment): Session {
       return reopen(s, m.id, now);
     case "handoff": {
       const topic = branch(s, m.id);
+      if (s.routes?.[topic.id]?.owner === "user") requireAgentHandoff(s, topic);
       return save(s, now, {
         topic: { ...topic, next: said(m.bring) },
         text: `[handoff] user: ${said(m.bring)}`,
         route: { owner: "user", asked: now.at },
+      });
+    }
+    case "revise":
+    case "withdraw": {
+      const topic = branch(s, m.id);
+      const route = s.routes?.[m.id];
+      if (route?.owner !== "user")
+        throw new Refusal(`${m.id} is not waiting for the user.`);
+      requireAgentHandoff(s, topic);
+      if (m.type === "withdraw") {
+        const reason = said(m.reason);
+        return save(s, now, {
+          topic: { ...topic, next: "" },
+          text: `[withdraw] ${reason}`,
+          route: { owner: "agent" },
+        });
+      }
+      const question = said(m.question);
+      const next = said(m.bring);
+      if (
+        s.topics.some(
+          (t) =>
+            t.id !== m.id &&
+            t.question.toLowerCase() === question.toLowerCase(),
+        )
+      )
+        throw new Refusal("Another topic already has that question.");
+      return save(s, now, {
+        topic: { ...topic, question, next },
+        text: `[revise] ${question} ${next}`,
+        route: { asked: askedAt(s, topic) },
       });
     }
     case "delegate": {
@@ -133,6 +167,28 @@ function open(s: Session, m: Extract<Mark, { type: "open" }>, now: Moment) {
     }),
     focus: topic.id,
   };
+}
+
+function requireAgentHandoff(s: Session, topic: Topic) {
+  if (
+    topic.stance !== "proposed" ||
+    [s.brief, ...(s.decisionQueue ?? [])].some(
+      (card) =>
+        card?.nextTicket === topic.id ||
+        card?.request?.together.includes(topic.id),
+    )
+  )
+    throw new Refusal("Cannot change a decision.");
+  if (userEdits(s).has(topic.id))
+    throw new Refusal("Cannot overwrite a user edit.");
+  const history = s.history.filter((h) => h.topic === topic.id);
+  const origin = history.findLast((h) => h.text.startsWith("[handoff] "));
+  if (
+    history.some((h) => h.who === "user") ||
+    origin?.who !== "agent" ||
+    !origin.text.startsWith("[handoff] user: ")
+  )
+    throw new Refusal("Can only correct an agent handoff.");
 }
 
 function settle(
@@ -237,11 +293,16 @@ function save(
   };
 }
 
+const askedAt = (s: Session, topic: Topic) =>
+  s.routes?.[topic.id]?.asked ??
+  s.history.findLast((h) => h.topic === topic.id)?.at ??
+  "";
+
 function waits(s: Session, topic: Topic, now: Moment) {
-  const route = s.routes?.[topic.id];
-  const asked =
-    route?.asked ?? s.history.findLast((h) => h.topic === topic.id)?.at ?? "";
-  return route?.owner === "user" && (now.heard ?? "") <= asked;
+  return (
+    s.routes?.[topic.id]?.owner === "user" &&
+    (now.heard ?? "") <= askedAt(s, topic)
+  );
 }
 
 function answered(s: Session, topic: Topic, now: Moment) {
