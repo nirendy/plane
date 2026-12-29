@@ -12,7 +12,7 @@ import type {
   WholeReader,
 } from "../ports";
 import type { paths } from "./marks";
-import { outline } from "./outline";
+import { checklist, outline } from "./outline";
 import { stepRules, stepSchema, stepsIn, stepsNow } from "./steps";
 
 const settling = 15_000;
@@ -107,7 +107,7 @@ const names = (projects: string[]) => projects.map((p) => p.split(":")[0]);
 
 type ReaderMark = Exclude<
   Mark,
-  { type: "delegate" | "want" | "check" | "steps" }
+  { type: "delegate" | "goal" | "check" | "steps" }
 >;
 const fields: {
   [T in ReaderMark["type"]]: Record<
@@ -125,6 +125,7 @@ const fields: {
   park: { id: "string", until: "string" },
   return: { id: "string" },
   handoff: { id: "string", bring: "string" },
+  want: { label: "string" },
   project: { name: "string" },
 };
 const record = (properties: object) => ({
@@ -185,6 +186,7 @@ Marks, applied in order:
 - park: set aside. until says what would bring it back.
 - handoff: the user must do, decide, review or merge something the agent cannot do. bring starts with that action. Ask for a merge in a sentence of its own: "Merge REPOSITORY #NUMBER."
 - return: go back to an existing topic.
+- want: something the user asked for that should last, such as a thing to build, how it should look or a rule for how agents work. label says it in the user's words, in at most 90 characters. It belongs to the current topic.
 - project: name is the project and part this conversation serves.
 
 Rules:
@@ -193,10 +195,11 @@ Rules:
 - The main question stays open and cannot be closed, parked or handed off. When it is the current topic and something is left for the user, open a topic for that first.
 - An unmerged pull request or an unanswered question for the user is never closed. Use handoff.
 - An offer by the agent to do more is not a handoff.
+- Look at each request in the user's messages. Add a want when nothing under "Asked for" covers it. A question, an answer to the agent or a single step such as a merge, an install or a new try is not a want. Never add what only the agent suggested.
 - Close only what the messages show is finished, and only topics that are open. Close the topics under it first.
 - Write a question in at most 75 characters and a result in at most 110. Use short, simple English and address the user as "you".
 
-${s ? `Path now:\n${outline(s).join("\n")}\nProject: ${s.group || "none"}` : "There is no path yet. The first mark is open, with the main question: what the user first came for, in general words, not their latest message. Its id is always root. Then open the topic the last messages are about under root, if it is a different one."}
+${s ? `Path now:\n${[...outline(s), ...checklist(s)].join("\n")}\nProject: ${s.group || "none"}` : "There is no path yet. The first mark is open, with the main question: what the user first came for, in general words, not their latest message. Its id is always root. Then open the topic the last messages are about under root, if it is a different one."}
 ${projects.length ? `\nKnown projects and their parts:\n${projects.join("\n")}\nAdd one project mark, after any open mark, when the main question belongs to one of these parts. Copy the text before the colon exactly. If none fits, add no project mark.\n` : ""}
 ${own.size ? `\nThe agent already marked these topics itself. Leave them as they are and add only what is missing: ${[...own].join(", ")}\n` : ""}
 ${followsSteps(s) ? `\nBeside the marks, answer with steps. ${stepRules}\n- Give only steps that are new or that changed, with every field. Keep the id of a step that goes on. Usually there are none.\n- In visits give only numbers from the new messages.\n\nSteps now:\n${stepsNow(s?.steps)}\n` : ""}

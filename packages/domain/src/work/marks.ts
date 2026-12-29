@@ -17,6 +17,7 @@ export type Mark =
   | { type: "handoff"; id: string; bring: string }
   | { type: "delegate"; id: string; thread: string; bring: string }
   | { type: "project"; name: string }
+  | { type: "goal"; goal: string }
   | { type: "want"; label: string }
   | { type: "check"; number: number; check: Checked }
   | { type: "steps"; steps: Step[]; whole: boolean };
@@ -43,6 +44,11 @@ export function mark(s: Session, m: Mark, now: Moment): Session {
       return open(s, m, now);
     case "close": {
       const outcome = said(m.outcome);
+      const unmet = unmetUnder(s, m.id);
+      if (unmet.length)
+        throw new Refusal(
+          `The user still lacks requests ${unmet.join(", ")} here. Park ${m.id}, or check them first.`,
+        );
       return settle(s, m.id, "resolved", `[close] ${outcome}`, "", now);
     }
     case "park": {
@@ -82,6 +88,14 @@ export function mark(s: Session, m: Mark, now: Moment): Session {
       return {
         ...save(s, now, { topic, text: `[project] ${name}` }),
         group: name,
+      };
+    }
+    case "goal": {
+      const goal = said(m.goal);
+      const topic = { ...s.topics[0], question: goal };
+      return {
+        ...save(s, now, { topic, text: `[goal] ${goal}` }),
+        title: goal,
       };
     }
     case "want":
@@ -167,6 +181,14 @@ function reopen(s: Session, id: string, now: Moment): Session {
           : {}),
       });
   return { ...next, revision: s.revision + 1, focus: id };
+}
+
+function unmetUnder(s: Session, id: string) {
+  return (s.requirements ?? []).flatMap((r, i) =>
+    r.topic === id && ["partly", "missing"].includes(r.check?.state ?? "")
+      ? [i + 1]
+      : [],
+  );
 }
 
 function want(s: Session, m: Extract<Mark, { type: "want" }>, now: Moment) {
