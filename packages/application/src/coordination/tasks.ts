@@ -58,17 +58,6 @@ export function projectsView(chats: Known[], described: Project[] = []) {
     chats.flatMap((chat) => memberships(chat, owned)),
     (m) => m.project,
   );
-  const ready = new Map<string, boolean>();
-  for (const { work } of chats)
-    for (const link of work.links)
-      if (link.kind === "pr" && link.url && link.ready !== undefined)
-        ready.set(
-          link.url,
-          ready.get(link.url) !== false && link.state === "open" && link.ready,
-        );
-  for (const { task } of tasks.values())
-    if (task.kind === "pr")
-      task.needsYou &&= !!task.url && ready.get(task.url) === true;
   const about = new Map(described.map((project) => [project.name, project]));
   return [...new Set([...owned.keys(), ...members.keys(), ...about.keys()])]
     .map((project) => ({
@@ -127,7 +116,7 @@ function openTasks({ session: s, work }: Known, merges: Set<string>) {
   const links = work.links
     .filter((l) => l.state === "open" || l.state === "unknown")
     .map(
-      ({ at: since, project, kind, title, label, url }): Owned => ({
+      ({ at: since, project, kind, title, label, url, ready }): Owned => ({
         key: url ?? `${project}: ${title}`,
         project,
         task: {
@@ -135,7 +124,7 @@ function openTasks({ session: s, work }: Known, merges: Set<string>) {
           title,
           label,
           url,
-          needsYou: kind === "pr",
+          needsYou: kind === "pr" && ready === true,
           since,
           threads: [...threads],
           step: active(since),

@@ -273,17 +273,25 @@ function linkedPulls(db: Database, thread: string) {
         linked: snapshot && {
           title: snapshot.title,
           state: snapshot.state,
-          ready:
-            snapshot.state === "open" &&
-            snapshot.isDraft === false &&
-            snapshot.mergeability === "mergeable" &&
-            !snapshot.rebaseRequired &&
-            (snapshot.checksState == null ||
-              snapshot.checksState === "passing") &&
-            (snapshot.reviewDecision == null ||
-              snapshot.reviewDecision === "approved"),
+          ready: readiness(snapshot),
         },
       }),
     );
   return { ...chat, pulls };
+}
+
+function readiness(s: NonNullable<Linked["snapshot"]>) {
+  if (!s.state || s.state === "unknown") return;
+  if (
+    s.state !== "open" ||
+    s.isDraft ||
+    s.mergeability === "conflicting" ||
+    s.rebaseRequired ||
+    (s.checksState != null && s.checksState !== "passing") ||
+    (s.reviewDecision != null && s.reviewDecision !== "approved")
+  )
+    return false;
+  return s.mergeability === "mergeable" && s.isDraft === false
+    ? true
+    : undefined;
 }

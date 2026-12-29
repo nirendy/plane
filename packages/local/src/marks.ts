@@ -1,4 +1,5 @@
 import type { Database } from "bun:sqlite";
+import { reconcilePulls } from "@plane/application/work";
 import { connectionsOf } from "@plane/application/connections";
 import { paths, type Mark } from "@plane/application/marks";
 import type { ReadingPermit } from "@plane/application/ports";
@@ -130,7 +131,7 @@ function filesKeeper(db: Database, work: WorkKeeper) {
       .map((s) => s.id + ":" + versionOf(s))
       .join(" ");
     if (current === waitingFor && shown === projects && !stale.length) return;
-    const chats = sessions.flatMap((session) => {
+    const raw = sessions.flatMap((session) => {
       try {
         const found = work.of(session);
         return found ? [{ session, work: found }] : [];
@@ -139,6 +140,7 @@ function filesKeeper(db: Database, work: WorkKeeper) {
         return [];
       }
     });
+    const chats = reconcilePulls(raw);
     const workOf = new Map(chats.map((chat) => [chat.session.id, chat.work]));
     try {
       write(

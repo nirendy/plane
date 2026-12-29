@@ -4,7 +4,7 @@ import type { Session, Step } from "@plane/domain/session";
 import { mark, start } from "@plane/domain/marks";
 import { pathView, waitingView } from "../src/coordination/view";
 import { projectsView } from "../src/coordination/tasks";
-import { stepsView, type Work } from "../src/coordination/work";
+import { reconcilePulls, stepsView, type Work } from "../src/coordination/work";
 
 const at = (minute: number) =>
   new Date(Date.UTC(2026, 0, 1, 0, minute)).toISOString();
@@ -64,7 +64,14 @@ test("Draft and conflicting pulls appeared under requests to merge → keep the 
     };
   };
   const task = (...chats: ReturnType<typeof row>[]) =>
-    projectsView(chats)[0].tasks[0];
+    projectsView(reconcilePulls(chats))[0].tasks[0];
+  const draft = row(false);
+  expect(waitingView(draft.session, draft.work)).toEqual([]);
+  expect(pathView(draft.session, draft.work).topics[0].state).not.toBe("waits");
+  const unknown = row();
+  expect(waitingView(unknown.session, unknown.work)[0].answers).toEqual([]);
+  unknown.session.topics[1].next = "Merge garden #1";
+  expect(waitingView(unknown.session, unknown.work)[0].answers).toEqual([]);
   expect(task(row(false)).needsYou).toBe(false);
   expect(task(row()).needsYou).toBe(false);
   expect(task(row(true)).needsYou).toBe(true);
@@ -72,6 +79,15 @@ test("Draft and conflicting pulls appeared under requests to merge → keep the 
   expect(task(row(), row(true)).needsYou).toBe(true);
   expect(task(row(true), row(false)).needsYou).toBe(false);
   expect(task(row(false), row(true)).needsYou).toBe(false);
+  const merged = row();
+  merged.work.links[0].state = "merged";
+  for (const other of [draft, merged]) {
+    const [first] = reconcilePulls([row(true), other]);
+    expect(waitingView(first.session, first.work)).toEqual([]);
+    expect(pathView(first.session, first.work).topics[0].state).not.toBe(
+      "waits",
+    );
+  }
 });
 
 test("Work done on a side way showed at the main step before it, and steps the user had passed stayed open → follow each visit and close what was passed", () => {
@@ -114,6 +130,7 @@ test("A merged pull still asked for a merge → clear just the verified action i
     ]);
   const w = work("A", 1);
   const pull = w.links[0];
+  pull.ready = true;
   const needs = (session: Session) =>
     projectsView([{ session, work: w }]).flatMap((p) =>
       p.tasks.filter((t) => t.needsYou).map((t) => t.kind),

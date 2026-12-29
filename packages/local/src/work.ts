@@ -167,7 +167,10 @@ export function workKeeper(db: Database) {
           project: name,
           label: `${name} #${number}`,
           title: known?.title ?? snapshot?.title ?? "",
-          state: known?.state ?? snapshot?.state ?? "unknown",
+          state:
+            snapshot?.state === "merged"
+              ? "merged"
+              : (known?.state ?? snapshot?.state ?? "unknown"),
           ready: snapshot?.ready,
           url,
           at: known?.opened ?? pull.at,

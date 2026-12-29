@@ -25,6 +25,32 @@ export type Work = {
   uses: At<Use>[];
   chats: ChatLink[];
 };
+export function reconcilePulls(chats: { session: Session; work: Work }[]) {
+  const evidence = new Map<string, Pick<Link, "state" | "ready">>();
+  for (const { work } of chats)
+    for (const { kind, url, state, ready } of work.links) {
+      if (kind !== "pr" || !url) continue;
+      const old = evidence.get(url);
+      if (!old || state === "merged" || old.state === "unknown")
+        evidence.set(url, { state, ready });
+      else if (old.state !== "merged" && state !== "unknown") {
+        if (state === "closed") old.state = "closed";
+        if (ready !== undefined && old.ready !== false) old.ready = ready;
+      }
+    }
+  return chats.map(({ session, work }) => ({
+    session,
+    work: {
+      ...work,
+      links: work.links.map((link) =>
+        link.kind === "pr" && link.url
+          ? { ...link, ...evidence.get(link.url) }
+          : link,
+      ),
+    },
+  }));
+}
+
 export function stepsView(s: Session, { links, uses }: Work) {
   const steps = (s.steps ?? []).toSorted(
     (a, b) =>

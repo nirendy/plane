@@ -92,6 +92,8 @@ test("A draft counted as ready and a link without a snapshot disappeared → dis
       { ...open, isDraft: true },
       { ...open, mergeability: "conflicting" },
       open,
+      { ...open, state: "merged" },
+      { title: "Missing state", isDraft: false },
     ].map((snapshot, i) => ({
       host: "example.org",
       repository: "me/garden",
@@ -109,12 +111,19 @@ test("A draft counted as ready and a link without a snapshot disappeared → dis
     sqliteMemory(db).set("work demo", {
       found: { ...found, issues: [], uses: [] },
     });
+    sqliteMemory(db).set("repository example.org/me/garden", {
+      checked: "2026-01-01",
+      again: 0,
+      items: { 5: { kind: "pr", state: "open", opened: "2026-01-01" } },
+    });
     const links = workKeeper(db).of({ threadId: "demo", group: "" })!.links;
     expect(links.map((l) => [l.state, l.ready])).toEqual([
       ["unknown", undefined],
       ["open", false],
       ["open", false],
       ["open", true],
+      ["merged", false],
+      ["unknown", undefined],
     ]);
   } finally {
     db.close();
