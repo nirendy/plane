@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import type { Mark } from "@plane/domain/marks";
 import type { Session, Step } from "@plane/domain/session";
 import { mark, start } from "@plane/domain/marks";
+import { pathView, waitingView } from "../src/coordination/view";
 import { projectsView } from "../src/coordination/tasks";
 import { stepsView, type Work } from "../src/coordination/work";
 
@@ -68,6 +69,70 @@ test("Work done on a side way showed at the main step before it, and steps the u
     ["tap", "open", true],
     ["pump", "done", false],
   ]);
+});
+
+test("A merged pull still asked for a merge → clear just the verified action in every view", () => {
+  const ticket = (bring: string) =>
+    chat("a", [
+      {
+        type: "open",
+        id: "hose",
+        question: "Which hose?",
+        under: "root",
+        detour: false,
+      },
+      { type: "handoff", id: "hose", bring },
+    ]);
+  const w = work("A", 1);
+  const pull = w.links[0];
+  const needs = (session: Session) =>
+    projectsView([{ session, work: w }]).flatMap((p) =>
+      p.tasks.filter((t) => t.needsYou).map((t) => t.kind),
+    );
+  expect(needs(chat("a", []))).toEqual([]);
+  expect(needs(ticket("Merge garden #1."))).toEqual(["pr"]);
+  expect(needs(ticket("Merge garden #1. It costs more."))).toEqual([
+    "question",
+  ]);
+  pull.state = "merged";
+  const session = ticket("Review the garden PR. Merge garden #1.");
+  expect(pathView(session, w).topics[0].state).not.toBe("waits");
+  expect(waitingView(session, w)).toEqual([]);
+  expect(projectsView([{ session, work: w }]).flatMap((p) => p.tasks)).toEqual(
+    [],
+  );
+  const question = ticket("Any length?");
+  question.topics[1].next = "";
+  question.topics[1].question = "Merge garden #1.";
+  expect(waitingView(question, w)[0].answers).toEqual([]);
+  expect(waitingView(question, w)).toHaveLength(1);
+  expect(pathView(question, w).topics[0].state).toBe("waits");
+  expect(
+    projectsView([{ session: question, work: w }]).flatMap((p) =>
+      p.tasks.map((t) => t.kind),
+    ),
+  ).toContain("question");
+  const mixed = ticket("Merge garden #1. Merge garden #12.");
+  expect(waitingView(mixed, w)[0].request).toBe("Merge garden #12.");
+  expect(pathView(mixed, w).topics[0].note).toBe("Merge garden #12.");
+  expect(
+    projectsView([{ session: mixed, work: w }]).flatMap((p) =>
+      p.tasks.map((t) => t.kind),
+    ),
+  ).toContain("question");
+  const ordered = ticket("Merge garden #12. Merge garden #1. Then deploy it.");
+  const text = waitingView(ordered, w)[0].request;
+  expect(text).toMatch(/#12\..*#1 .*deploy it/);
+  const deploy = ticket("Merge garden #1. Then deploy it.");
+  expect(waitingView(deploy, w)[0].request).toContain("deploy it");
+  w.links.push({
+    ...pull,
+    url: "https://git.example/other/garden/pull/1",
+    state: "open",
+  });
+  expect(waitingView(session, w)).toHaveLength(1);
+  expect(waitingView(ticket("Merge me/garden #1."), w)).toEqual([]);
+  expect(waitingView(ticket("Merge garden #1."))).toHaveLength(1);
 });
 
 test("One pull request showed once for each chat and again as a question to merge it → list it once with every chat", () => {
