@@ -1,4 +1,4 @@
-import type { Attention, Route } from "../session";
+import type { Attention, Route, TradeoffLevel } from "../session";
 
 function record(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value))
@@ -50,15 +50,47 @@ export function assess(value: unknown, route: Route, at: string): Attention {
     recommendation: text("recommendation", data.recommendation),
     fallback: text("fallback", data.fallback),
     alternative: text("alternative", data.alternative),
-    tradeoffs: tradeoffs.map((item: unknown) => {
-      const t = record(item);
-      return {
-        axis: text("axis", t.axis),
-        recommended: text("recommended", t.recommended),
-        alternative: text("alternative", t.alternative),
-      };
-    }),
+    tradeoffs: comparisons(tradeoffs),
     tenets: references,
     ...(gap ? { gap } : {}),
   };
+}
+
+function rating(value: unknown): TradeoffLevel {
+  if (value === "low" || value === "medium" || value === "high") return value;
+  throw Error("Use low, medium or high for each trade-off rating.");
+}
+
+function comparisons(items: unknown[]): Attention["tradeoffs"] {
+  const rows = items.map((item) => {
+    const t = record(item);
+    const row = {
+      axis: text("axis", t.axis),
+      recommended: text("recommended", t.recommended),
+      alternative: text("alternative", t.alternative),
+    };
+    if (t.levels === undefined) return row;
+    const levels = record(t.levels);
+    return {
+      ...row,
+      levels: {
+        recommended: rating(levels.recommended),
+        alternative: rating(levels.alternative),
+      },
+    };
+  });
+  if (rows.some((row) => "levels" in row)) {
+    const axes = new Set(
+      rows.map((row) => row.axis.toLowerCase().replace(/\s+/g, " ")),
+    );
+    if (
+      rows.length < 2 ||
+      axes.size !== rows.length ||
+      rows.some((row) => !("levels" in row))
+    )
+      throw Error(
+        "For a diagram, rate both options on every row with at least two distinct headings. Otherwise omit levels.",
+      );
+  }
+  return rows;
 }
