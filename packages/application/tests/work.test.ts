@@ -30,6 +30,7 @@ const chat = (thread: string, marks: Mark[]): Session =>
 const work = (title: string, minute: number): Work => ({
   title,
   uses: [],
+  chats: [],
   links: [
     {
       kind: "pr",

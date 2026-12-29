@@ -12,6 +12,7 @@
     "./reader": "./src/coordination/reader.ts",
     "./view": "./src/coordination/view.ts",
     "./tasks": "./src/coordination/tasks.ts",
+    "./connections": "./src/coordination/connections.ts",
     "./work": "./src/coordination/work.ts"
   },
   "dependencies": {

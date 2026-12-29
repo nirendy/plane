@@ -1,4 +1,5 @@
 import type { Database } from "bun:sqlite";
+import { connectionsOf } from "@plane/application/connections";
 import { paths, type Mark } from "@plane/application/marks";
 import type { ReadingPermit } from "@plane/application/ports";
 import { pathReader, stepReader } from "@plane/application/reader";
@@ -123,27 +124,34 @@ function filesKeeper(db: Database, work: WorkKeeper) {
     } catch (e) {
       console.error(`What waits for the user: ${String(e)}`);
     }
-    let changed = shown !== projects;
-    for (const s of sessions) {
-      const version = `${s.revision} ${work.version()}`;
-      const thread = s.threadId;
-      if (thread && seen.get(s.id) !== version) {
-        try {
-          const view = pathView(s, work.of(s) ?? undefined);
-          write(thread, view, (text) => save.path(thread, text));
-          seen.set(s.id, version);
-          changed = true;
-        } catch (e) {
-          console.error(`${thread}: ${String(e)}`);
-        }
-      }
-    }
-    if (!changed) return;
-    try {
-      const chats = sessions.flatMap((session) => {
+    const versionOf = (s: (typeof sessions)[number]) =>
+      `${s.revision} ${work.version()}`;
+    const stale = sessions.filter(
+      (s) => s.threadId && seen.get(s.id) !== versionOf(s),
+    );
+    if (!stale.length && shown === projects) return;
+    const chats = sessions.flatMap((session) => {
+      try {
         const found = work.of(session);
         return found ? [{ session, work: found }] : [];
-      });
+      } catch (e) {
+        console.error(`${session.threadId}: ${String(e)}`);
+        return [];
+      }
+    });
+    const workOf = new Map(chats.map((chat) => [chat.session.id, chat.work]));
+    const connections = connectionsOf(chats);
+    for (const s of stale) {
+      const thread = s.threadId ?? "";
+      const view = pathView(s, workOf.get(s.id), connections(thread));
+      try {
+        write(thread, view, (text) => save.path(thread, text));
+        seen.set(s.id, versionOf(s));
+      } catch (e) {
+        console.error(`${thread}: ${String(e)}`);
+      }
+    }
+    try {
       write("projects", projectsView(chats, projects), save.projects);
       shown = projects;
     } catch (e) {

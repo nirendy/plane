@@ -1,5 +1,6 @@
 import type { Session, Topic } from "@plane/domain/session";
 import { quickAnswers } from "./answers";
+import type { Connection } from "./connections";
 import { projectsOf, stepsView, type Work } from "./work";
 
 type Branch = Pick<Topic, "id" | "question"> & {
@@ -10,10 +11,14 @@ type Branch = Pick<Topic, "id" | "question"> & {
   since: string;
 };
 
-const nothing: Work = { title: "", links: [], uses: [] };
+const nothing: Work = { title: "", links: [], uses: [], chats: [] };
 const settled = /^\[(?:close|park)\] /;
 
-export function pathView(s: Session, work: Work = nothing) {
+export function pathView(
+  s: Session,
+  work: Work = nothing,
+  connections: Connection[] = [],
+) {
   const [root] = s.topics;
   return {
     revision: s.revision,
@@ -28,6 +33,7 @@ export function pathView(s: Session, work: Work = nothing) {
       note: check?.note ?? "",
     })),
     projects: projectsOf(s, work),
+    connections,
     ...(s.steps ? { steps: stepsView(s, work) } : {}),
   };
 }
