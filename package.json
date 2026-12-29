@@ -8,11 +8,12 @@
   "scripts": {
     "start": "bun apps/server/src/server.ts",
     "test": "bun run --filter '@plane/*' test",
-    "check": "tsc --noEmit && bun run --filter '@plane/*' check",
+    "check": "tsc-rs --noEmit && bun run --filter '@plane/*' check",
+    "check:official": "tsc --noEmit && bun run --filter '@plane/*' check:official",
     "format": "prettier --write apps packages tools .github package.json tsconfig*.json knip.json .oxlintrc.json .dependency-cruiser.json stryker.config.json",
     "lint": "oxlint --type-aware --deny-warnings apps packages tools && prettier --check apps packages tools .github package.json tsconfig*.json knip.json .oxlintrc.json .dependency-cruiser.json stryker.config.json",
     "policy": "bun tools/policy/check.ts",
-    "verify": "bun run policy && bun run check && bun run lint && bun run dependencies && bun run deadcode && bun run test",
+    "verify": "bun run policy && bun run ${TYPECHECK_SCRIPT:-check} && bun run lint && bun run dependencies && bun run deadcode && bun run test",
     "projections": "projections check --trust --no-render && projections enforce --trust",
     "structure": "projections show --trust -p plane-map",
     "setup": "git config --local core.hooksPath .githooks",
@@ -45,6 +46,7 @@
     "oxlint-tsgolint": "7.1.2000",
     "prettier": "3.6.2",
     "sherif": "1.13.0",
+    "tsc-rs": "0.9.1",
     "typescript": "5.9.3"
   },
   "workspaces": [
