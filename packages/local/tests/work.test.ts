@@ -3,7 +3,9 @@ import { Database } from "bun:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chatWork } from "../src/adapters/t3/work";
+import { sqliteMemory } from "../src/adapters/sqlite";
+import { workKeeper } from "../src/work";
+import { linked, chatWork } from "../src/adapters/t3/work";
 
 test("A skill that was moved, searched or failed to open counted as used, and a page of a private project was copied → keep only what was opened or started, and nothing of a hidden project", () => {
   const dir = mkdtempSync(join(tmpdir(), "plane-work-"));
@@ -66,6 +68,73 @@ test("A skill that was moved, searched or failed to open counted as used, and a 
       ["started", "used"],
     ]);
   } finally {
+    db.close();
+    rmSync(dir, { recursive: true });
+  }
+});
+
+test("A draft counted as ready and a link without a snapshot disappeared → distinguish readiness from visibility", () => {
+  const dir = mkdtempSync(join(tmpdir(), "plane-linked-"));
+  const path = join(dir, "t3.sqlite");
+  const db = new Database(path);
+  const home = process.env.PLANE_HOME;
+  const records = process.env.PLANE_RECORDS;
+  process.env.PLANE_HOME = dir;
+  delete process.env.PLANE_RECORDS;
+  try {
+    db.run(
+      "CREATE TABLE orchestration_v2_projection_threads(thread_id,title,created_at,payload_json)",
+    );
+    const open = {
+      title: "A hose",
+      state: "open",
+      isDraft: false,
+      mergeability: "mergeable",
+    };
+    const pullRequests = [
+      null,
+      { ...open, isDraft: true },
+      { ...open, mergeability: "conflicting" },
+      open,
+      { ...open, state: "merged" },
+      { title: "Missing state", isDraft: false },
+      { title: "Draft", isDraft: true },
+    ].map((snapshot, i) => ({
+      host: "example.org",
+      repository: "me/garden",
+      number: i + 1,
+      url: `https://example.org/me/garden/pull/${i + 1}`,
+      source: "agent",
+      linkedAt: "2026-01-01",
+      snapshot,
+    }));
+    db.run(
+      "INSERT INTO orchestration_v2_projection_threads VALUES('demo','Demo','2026-01-01',?)",
+      [JSON.stringify({ pullRequests })],
+    );
+    const found = linked("demo", [], path)!;
+    sqliteMemory(db).set("work demo", {
+      found: { ...found, issues: [], uses: [] },
+    });
+    sqliteMemory(db).set("repository example.org/me/garden", {
+      checked: "2026-01-01",
+      again: 0,
+      items: { 5: { kind: "pr", state: "open", opened: "2026-01-01" } },
+    });
+    const links = workKeeper(db).of({ threadId: "demo", group: "" })!.links;
+    expect(links.map((l) => [l.state, l.ready])).toEqual([
+      ["unknown", undefined],
+      ["open", false],
+      ["open", false],
+      ["open", true],
+      ["merged", false],
+      ["unknown", undefined],
+      ["unknown", false],
+    ]);
+  } finally {
+    if (home === undefined) delete process.env.PLANE_HOME;
+    else process.env.PLANE_HOME = home;
+    if (records !== undefined) process.env.PLANE_RECORDS = records;
     db.close();
     rmSync(dir, { recursive: true });
   }

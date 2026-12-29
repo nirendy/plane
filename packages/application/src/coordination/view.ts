@@ -56,7 +56,7 @@ export const requests = (s: Session, work: Work) =>
           topic: t.id,
           question: t.question,
           request,
-          answers: t.next ? quickAnswers(request) : [],
+          answers: t.next ? quickAnswers(request, action.confirmed) : [],
           asked:
             s.routes?.[t.id]?.asked ??
             s.history.findLast((h) => h.topic === t.id)?.at ??
@@ -70,11 +70,11 @@ function waiting(s: Session, t: Topic, work: Work) {
   if (t.state !== "open" || s.routes?.[t.id]?.owner !== "user") return;
   return t.next
     ? outstanding(t.next, work.links)
-    : { request: t.question, pulls: [] };
+    : { request: t.question, pulls: [], confirmed: false };
 }
 
 const merge =
-  /^(?:Review the ([\w .-]+) PR\.\s+|Review and )?Merge ((?:[\w.-]+\/)?[\w.-]+) #(\d+)\.(?:\s+|$)/i;
+  /^(?:Review the ([\w .-]+) PR\.\s+|Review and )?Merge ((?:[\w.-]+\/)?[\w.-]+) (?:#|pull request )(\d+)(?:\.(?:\s+|$)|\s*$)/i;
 const pull = /^https?:\/\/[^/]+\/([\w.-]+)\/([\w.-]+)\/pulls?\/(\d+)\/?$/i;
 
 function outstanding(request: string, links: Work["links"]) {
@@ -83,22 +83,30 @@ function outstanding(request: string, links: Work["links"]) {
   for (let m; (m = merge.exec(rest)); rest = rest.slice(m[0].length)) {
     const link = linkedPull(m, links);
     const state = link?.state;
-    const done = state === "merged" || state === "closed";
-    const text = done
-      ? `${m[2]} #${m[3]} ${state === "closed" ? "closed without merging" : "merged"}.`
-      : m[0].trim();
-    actions.push({ link, done, text });
+    const status =
+      state === "merged"
+        ? "merged"
+        : state === "closed"
+          ? "closed without merging"
+          : link?.ready === false
+            ? "is not ready to merge"
+            : "";
+    const text = status ? `${m[2]} #${m[3]} ${status}.` : m[0].trim();
+    actions.push({ link, status, text });
   }
-  const pending = actions.filter((a) => !a.done);
+  const pending = actions.filter((a) => !a.status);
+  const confirmed =
+    pending.length > 0 &&
+    pending.every((a) => a.link?.ready === true && a.link.state === "open");
   const pulls =
     !rest && pending.every((a) => a.link?.state === "open")
       ? pending.flatMap((a) => a.link?.url ?? [])
       : [];
-  if (pending.length === actions.length) return { request, pulls };
+  if (pending.length === actions.length) return { request, pulls, confirmed };
   const text = rest
     ? [...actions.map((a) => a.text), rest]
     : pending.map((a) => a.text);
-  return { request: text.join(" "), pulls };
+  return { request: text.join(" "), pulls, confirmed };
 }
 
 function linkedPull(

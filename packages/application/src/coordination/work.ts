@@ -5,6 +5,7 @@ export type Link = {
   kind: "pr" | "issue";
   project: string;
   label: string;
+  ready?: boolean;
   title: string;
   url: string | null;
   state: "open" | "merged" | "closed" | "unknown";
@@ -24,6 +25,39 @@ export type Work = {
   uses: At<Use>[];
   chats: ChatLink[];
 };
+export function reconcilePulls(chats: { session: Session; work: Work }[]) {
+  const key = (url: string) => url.replace(/\/$/, "");
+  const evidence = new Map<string, Pick<Link, "state" | "ready">>();
+  for (const { work } of chats)
+    for (const { kind, url, state, ready } of work.links) {
+      if (kind !== "pr" || !url) continue;
+      const id = key(url);
+      const old = evidence.get(id);
+      const states = [old?.state, state];
+      evidence.set(id, {
+        state: states.includes("merged")
+          ? "merged"
+          : states.includes("closed")
+            ? "closed"
+            : states.includes("open")
+              ? "open"
+              : "unknown",
+        ready: old?.ready === false ? false : (ready ?? old?.ready),
+      });
+    }
+  return chats.map(({ session, work }) => ({
+    session,
+    work: {
+      ...work,
+      links: work.links.map((link) =>
+        link.kind === "pr" && link.url
+          ? { ...link, url: key(link.url), ...evidence.get(key(link.url)) }
+          : link,
+      ),
+    },
+  }));
+}
+
 export function stepsView(s: Session, { links, uses }: Work) {
   const steps = (s.steps ?? []).toSorted(
     (a, b) =>

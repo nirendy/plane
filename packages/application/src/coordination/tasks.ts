@@ -116,7 +116,7 @@ function openTasks({ session: s, work }: Known, merges: Set<string>) {
   const links = work.links
     .filter((l) => l.state === "open" || l.state === "unknown")
     .map(
-      ({ at: since, project, kind, title, label, url }): Owned => ({
+      ({ at: since, project, kind, title, label, url, ready }): Owned => ({
         key: url ?? `${project}: ${title}`,
         project,
         task: {
@@ -124,7 +124,7 @@ function openTasks({ session: s, work }: Known, merges: Set<string>) {
           title,
           label,
           url,
-          needsYou: kind === "pr",
+          needsYou: kind === "pr" && ready === true,
           since,
           threads: [...threads],
           step: active(since),
