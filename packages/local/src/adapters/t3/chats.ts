@@ -1,4 +1,5 @@
-import type { Database } from "bun:sqlite";
+import { statePath } from "./activity";
+import { Database } from "bun:sqlite";
 import type { ChatLink } from "@plane/application/connections";
 import { byUser } from "./runs";
 
@@ -135,4 +136,31 @@ function around(text: string, name: string) {
   const from = place < free / 2 ? 0 : text.indexOf(" ", place - free / 2) + 1;
   const end = text.lastIndexOf(" ", from + room);
   return `${from ? "…" : ""}${text.slice(from, end > from ? end : from + room)}…`;
+}
+
+export function userMessages(thread: string) {
+  const chats = new Database(statePath(), { readonly: true });
+  try {
+    return chats
+      .query<{ at: string; text: string; author: string }, [string]>(
+        `
+      SELECT created_at AS "at", json_extract(payload_json,'$.text') AS text, json_extract(payload_json,'$.createdBy') AS author
+      FROM orchestration_v2_projection_messages
+      m WHERE thread_id=? AND ${byUser}
+        AND json_extract(payload_json,'$.scheduledTaskId') IS NULL
+        AND ltrim(json_extract(payload_json,'$.text')) NOT LIKE '/%'
+      ORDER BY created_at,rowid`,
+      )
+      .all(thread)
+      .flatMap(({ at, text, author }) => {
+        const reply =
+          /(?:^|\n)My reply on the map, about “.*?”:\n\n(?:> [^\n]*\n)*\n?([\s\S]*)$/.exec(
+            text,
+          );
+        const words = reply?.[1] ?? (author === "user" ? text : "");
+        return words.trim() ? [{ at, text: plain(words) }] : [];
+      });
+  } finally {
+    chats.close();
+  }
 }
