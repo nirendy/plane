@@ -52,6 +52,8 @@ test("A skill that was moved, searched or failed to open counted as used, and a 
       shared: [],
       forges: {},
       issues: [],
+      offers: [],
+      mayRead: "",
       uses: [
         {
           kind: "pattern" as const,
