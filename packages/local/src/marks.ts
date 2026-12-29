@@ -162,7 +162,26 @@ function filesKeeper(db: Database, work: WorkKeeper) {
       }
     }
     try {
-      write("projects", projectsView(chats, projects), save.projects);
+      const pending = sessions.flatMap((session) =>
+        workOf.has(session.id) || !waitingView(session).length
+          ? []
+          : [
+              {
+                session,
+                work: {
+                  title: session.topics[0].question,
+                  links: [],
+                  uses: [],
+                  chats: [],
+                },
+              },
+            ],
+      );
+      write(
+        "projects",
+        projectsView([...chats, ...pending], projects),
+        save.projects,
+      );
       shown = projects;
     } catch (e) {
       console.error(`Open tasks: ${String(e)}`);

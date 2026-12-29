@@ -39,29 +39,38 @@ export function pathView(
 }
 
 export const waitingView = (s: Session, work: Work = nothing) =>
+  requests(s, work).map(({ ticket }) => ticket);
+
+export const requests = (s: Session, work: Work) =>
   s.topics.flatMap((t) => {
-    const request = waiting(s, t, work);
-    if (!s.threadId || !request) return [];
+    const action = waiting(s, t, work);
+    if (!s.threadId || !action?.request) return [];
+    const { request, pulls } = action;
     return [
       {
-        thread: s.threadId,
-        project: s.group,
-        goal: s.topics[0].question,
-        topic: t.id,
-        question: t.question,
-        request,
-        answers: quickAnswers(request),
-        asked:
-          s.routes?.[t.id]?.asked ??
-          s.history.findLast((h) => h.topic === t.id)?.at ??
-          "",
+        pulls,
+        ticket: {
+          thread: s.threadId,
+          project: s.group,
+          goal: s.topics[0].question,
+          topic: t.id,
+          question: t.question,
+          request,
+          answers: t.next ? quickAnswers(request) : [],
+          asked:
+            s.routes?.[t.id]?.asked ??
+            s.history.findLast((h) => h.topic === t.id)?.at ??
+            "",
+        },
       },
     ];
   });
 
 function waiting(s: Session, t: Topic, work: Work) {
-  if (t.state !== "open" || s.routes?.[t.id]?.owner !== "user") return "";
-  return t.next ? outstanding(t.next, work.links) : t.question;
+  if (t.state !== "open" || s.routes?.[t.id]?.owner !== "user") return;
+  return t.next
+    ? outstanding(t.next, work.links)
+    : { request: t.question, pulls: [] };
 }
 
 const merge =
@@ -69,37 +78,30 @@ const merge =
 const pull = /^https?:\/\/[^/]+\/([\w.-]+)\/([\w.-]+)\/pulls?\/(\d+)\/?$/i;
 
 function outstanding(request: string, links: Work["links"]) {
-  const actions = merges(request, links);
-  if (!actions.some((a) => a.done)) return request;
-  return actions.some((a) => !a.merge)
-    ? actions.map((a) => a.text).join(" ")
-    : actions
-        .filter((a) => !a.done)
-        .map((a) => a.text)
-        .join(" ");
-}
-
-export function represented(request: string, work: Work) {
-  return merges(request, work.links).every((a) => a.linked);
-}
-
-function merges(request: string, links: Work["links"]) {
   const actions = [];
   let rest = request;
   for (let m; (m = merge.exec(rest)); rest = rest.slice(m[0].length)) {
-    const state = linkedState(m, links);
+    const link = linkedPull(m, links);
+    const state = link?.state;
     const done = state === "merged" || state === "closed";
     const text = done
       ? `${m[2]} #${m[3]} ${state === "closed" ? "closed without merging" : "merged"}.`
       : m[0].trim();
-    actions.push({ merge: true, linked: !!state, done, text });
+    actions.push({ link, done, text });
   }
-  if (rest)
-    actions.push({ merge: false, linked: false, done: false, text: rest });
-  return actions;
+  const pending = actions.filter((a) => !a.done);
+  const pulls =
+    !rest && pending.every((a) => a.link?.state === "open")
+      ? pending.flatMap((a) => a.link?.url ?? [])
+      : [];
+  if (pending.length === actions.length) return { request, pulls };
+  const text = rest
+    ? [...actions.map((a) => a.text), rest]
+    : pending.map((a) => a.text);
+  return { request: text.join(" "), pulls };
 }
 
-function linkedState(
+function linkedPull(
   [, review, name, number]: RegExpExecArray,
   links: Work["links"],
 ) {
@@ -113,7 +115,7 @@ function linkedState(
       [id[2], `${id[1]}/${id[2]}`].some((n) => n.toLowerCase() === repo)
     );
   });
-  return found.length === 1 ? found[0].state : undefined;
+  return found.length === 1 ? found[0] : undefined;
 }
 
 const below = (s: Session, topic: Topic) =>
@@ -121,7 +123,7 @@ const below = (s: Session, topic: Topic) =>
 
 function branch(s: Session, topic: Topic, work: Work, depth: number): Branch[] {
   const said = s.history.filter((h) => h.topic === topic.id);
-  const waits = waiting(s, topic, work);
+  const waits = waiting(s, topic, work)?.request;
   return [
     {
       id: topic.id,

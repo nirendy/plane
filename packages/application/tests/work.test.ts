@@ -85,6 +85,15 @@ test("A merged pull still asked for a merge → clear just the verified action i
     ]);
   const w = work("A", 1);
   const pull = w.links[0];
+  const needs = (session: Session) =>
+    projectsView([{ session, work: w }]).flatMap((p) =>
+      p.tasks.filter((t) => t.needsYou).map((t) => t.kind),
+    );
+  expect(needs(chat("a", []))).toEqual([]);
+  expect(needs(ticket("Merge garden #1."))).toEqual(["pr"]);
+  expect(needs(ticket("Merge garden #1. It costs more."))).toEqual([
+    "question",
+  ]);
   pull.state = "merged";
   const session = ticket("Review the garden PR. Merge garden #1.");
   expect(pathView(session, w).topics[0].state).not.toBe("waits");
@@ -94,6 +103,8 @@ test("A merged pull still asked for a merge → clear just the verified action i
   );
   const question = ticket("Any length?");
   question.topics[1].next = "";
+  question.topics[1].question = "Merge garden #1.";
+  expect(waitingView(question, w)[0].answers).toEqual([]);
   expect(waitingView(question, w)).toHaveLength(1);
   expect(pathView(question, w).topics[0].state).toBe("waits");
   expect(
