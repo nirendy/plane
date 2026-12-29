@@ -117,19 +117,19 @@ function filesKeeper(db: Database, work: WorkKeeper) {
     written.set(name, text);
   };
   let shown: Project[] = [];
+  let waitingFor = "";
   return (projects: Project[]) => {
     const sessions = store.sessions();
-    try {
-      write("waiting", waitingView(sessions), save.waiting);
-    } catch (e) {
-      console.error(`What waits for the user: ${String(e)}`);
-    }
     const versionOf = (s: (typeof sessions)[number]) =>
       `${s.revision} ${work.version()}`;
     const stale = sessions.filter(
       (s) => s.threadId && seen.get(s.id) !== versionOf(s),
     );
-    if (!stale.length && shown === projects) return;
+    const current = sessions
+      .filter((s) => s.threadId)
+      .map((s) => s.id + ":" + versionOf(s))
+      .join(" ");
+    if (current === waitingFor && shown === projects && !stale.length) return;
     const chats = sessions.flatMap((session) => {
       try {
         const found = work.of(session);
@@ -140,6 +140,16 @@ function filesKeeper(db: Database, work: WorkKeeper) {
       }
     });
     const workOf = new Map(chats.map((chat) => [chat.session.id, chat.work]));
+    try {
+      write(
+        "waiting",
+        sessions.flatMap((s) => waitingView(s, workOf.get(s.id))),
+        save.waiting,
+      );
+      waitingFor = current;
+    } catch (e) {
+      console.error(`What waits for the user: ${String(e)}`);
+    }
     const connections = connectionsOf(chats);
     for (const s of stale) {
       const thread = s.threadId ?? "";

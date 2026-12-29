@@ -1,5 +1,5 @@
 import type { Session } from "@plane/domain/session";
-import { waitingView } from "./view";
+import { represented, waitingView } from "./view";
 import {
   activeStep,
   projectOf,
@@ -136,8 +136,8 @@ function openTasks({ session: s, work }: Known) {
   });
   return [
     ...links,
-    ...waitingView([s])
-      .filter((q) => !onlyMerges(q.request))
+    ...waitingView(s, work)
+      .filter((q) => !represented(q.request, work))
       .map((q) =>
         own(q.topic, {
           kind: "question",
@@ -167,6 +167,3 @@ const mostly = (links: Link[]) =>
   [...Map.groupBy(links, (l) => l.project).values()].toSorted(
     (a, b) => b.length - a.length,
   )[0]?.[0].project;
-
-const onlyMerges = (request: string) =>
-  /^(?:Merge [^.#]+#\d+\.\s*)+$/.test(request);
