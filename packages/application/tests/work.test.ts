@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import type { Mark } from "@plane/domain/marks";
 import type { Session, Step } from "@plane/domain/session";
 import { mark, start } from "@plane/domain/marks";
+import { projectsView } from "../src/coordination/tasks";
 import { stepsView, type Work } from "../src/coordination/work";
 
 const at = (minute: number) =>
@@ -66,4 +67,24 @@ test("Work done on a side way showed at the main step before it, and steps the u
     ["tap", "open", true],
     ["pump", "done", false],
   ]);
+});
+
+test("One pull request showed once for each chat and again as a question to merge it → list it once with every chat", () => {
+  const session = (thread: string) =>
+    chat(thread, [
+      {
+        type: "open",
+        id: "hose",
+        question: "Which?",
+        under: "root",
+        detour: false,
+      },
+      { type: "handoff", id: "hose", bring: "Merge garden #1." },
+    ]);
+  const [garden] = projectsView([
+    { session: session("a"), work: work("A", 1) },
+    { session: session("b"), work: work("B", 2) },
+  ]);
+  expect(garden.tasks).toHaveLength(1);
+  expect(garden.tasks[0].threads.map((t) => t.title)).toEqual(["A", "B"]);
 });

@@ -1,6 +1,6 @@
 import type { Session } from "@plane/domain/session";
 
-type Link = {
+export type Link = {
   kind: "pr" | "issue";
   project: string;
   label: string;
@@ -8,7 +8,7 @@ type Link = {
   url: string | null;
   state: "open" | "merged" | "closed" | "unknown";
 };
-type Use = {
+export type Use = {
   kind: "workflow" | "skill" | "pattern" | "tenet" | "subagent";
   name: string;
   how: "used" | "read";
@@ -54,7 +54,7 @@ function untimed<T extends { at: string }>(item: T) {
   return rest;
 }
 
-function activeStep(s: Session) {
+export function activeStep(s: Session) {
   const turns = (s.steps ?? [])
     .flatMap(({ id, role, visits }) =>
       visits.map(({ at }) => ({ id, at, main: role === "main" })),
@@ -75,7 +75,7 @@ function strongest(uses: At<Use>[]) {
   return [...kept.values()];
 }
 
-const projectOf = (s: Pick<Session, "group">) => s.group.split(" / ")[0];
+export const projectOf = (s: Pick<Session, "group">) => s.group.split(" / ")[0];
 
 export const projectsOf = (s: Session, { links }: Work) =>
   [...new Set([projectOf(s), ...links.map((l) => l.project)])].filter(Boolean);

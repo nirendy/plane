@@ -3,8 +3,10 @@ import { paths, type Mark } from "@plane/application/marks";
 import type { ReadingPermit } from "@plane/application/ports";
 import { pathReader, stepReader } from "@plane/application/reader";
 import { pathView, waitingView } from "@plane/application/view";
+import { projectsView } from "@plane/application/tasks";
 import { smallModel } from "./adapters/codex";
 import { sharedFiles } from "./adapters/files";
+import { often } from "./adapters/forges";
 import { askToRead } from "./adapters/permit";
 import { knownProjects } from "./adapters/projects";
 import { openStore, readingLog, sqliteSessions } from "./adapters/sqlite";
@@ -14,6 +16,7 @@ import {
   lastHeard,
   saidAfter,
 } from "./adapters/t3/runs";
+import { eachOf, workKeeper, type WorkKeeper } from "./work";
 
 const day = 86_400_000;
 
@@ -33,12 +36,18 @@ export function localPath(thread: string) {
 
 export async function watch() {
   const db = openStore();
-  await Promise.all([keepPaths(db), keepFiles(db)]);
+  const work = workKeeper(db);
+  await Promise.all([
+    keepPaths(db, work),
+    keepFiles(db, work),
+    keepStates(work),
+  ]);
 }
 
 export async function update(threads: string[]) {
   const db = openStore();
   const store = sqliteSessions(db);
+  const work = workKeeper(db);
   const read = steps(db, () => Promise.resolve());
   const until = new Date().toISOString();
   const count = { read: 0, kept: 0, failed: 0 };
@@ -46,6 +55,7 @@ export async function update(threads: string[]) {
     if (!thread || (threads.length && !threads.includes(thread))) return;
     try {
       await askToRead(thread);
+      work.collect(thread, until);
       if (!old) await read({ thread, until });
       count[old ? "kept" : "read"]++;
     } catch (e) {
@@ -53,7 +63,8 @@ export async function update(threads: string[]) {
       console.error(`${thread}: ${String(e)}`);
     }
   });
-  filesKeeper(db)();
+  for (const problem of await work.refresh()) console.error(problem);
+  filesKeeper(db, work)();
   console.log(JSON.stringify(count));
 }
 
@@ -65,18 +76,25 @@ const steps = (db: Database, permit: ReadingPermit) =>
     permit,
   });
 
-async function keepFiles(db: Database) {
-  const save = filesKeeper(db);
+async function keepStates(work: WorkKeeper) {
+  for (;;) {
+    for (const problem of await work.refresh()) console.error(problem);
+    await Bun.sleep(often);
+  }
+}
+
+async function keepFiles(db: Database, work: WorkKeeper) {
+  const save = filesKeeper(db, work);
   for (;;) {
     save();
     await Bun.sleep(3_000);
   }
 }
 
-function filesKeeper(db: Database) {
+function filesKeeper(db: Database, work: WorkKeeper) {
   const store = sqliteSessions(db);
   const save = sharedFiles();
-  const seen = new Map<string, number>();
+  const seen = new Map<string, string>();
   const written = new Map<string, string>();
   const write = (
     name: string,
@@ -94,22 +112,35 @@ function filesKeeper(db: Database) {
     } catch (e) {
       console.error(`What waits for the user: ${String(e)}`);
     }
+    let changed = false;
     for (const s of sessions) {
+      const version = `${s.revision} ${work.version()}`;
       const thread = s.threadId;
-      if (thread && seen.get(s.id) !== s.revision) {
+      if (thread && seen.get(s.id) !== version) {
         try {
-          const view = pathView(s);
+          const view = pathView(s, work.of(s) ?? undefined);
           write(thread, view, (text) => save.path(thread, text));
-          seen.set(s.id, s.revision);
+          seen.set(s.id, version);
+          changed = true;
         } catch (e) {
           console.error(`${thread}: ${String(e)}`);
         }
       }
     }
+    if (!changed) return;
+    try {
+      const chats = sessions.flatMap((session) => {
+        const found = work.of(session);
+        return found ? [{ session, work: found }] : [];
+      });
+      write("projects", projectsView(chats), save.projects);
+    } catch (e) {
+      console.error(`Open tasks: ${String(e)}`);
+    }
   };
 }
 
-async function keepPaths(db: Database) {
+async function keepPaths(db: Database, work: WorkKeeper) {
   const path = paths(sqliteSessions(db));
   const read = steps(db, askToRead);
   const follow = pathReader({
@@ -132,6 +163,10 @@ async function keepPaths(db: Database) {
           console.error(`${turn.thread}: ${problem}`);
         const s = path.at(turn.thread);
         if (s && !s.steps) await read(turn);
+        if (s && work.until(turn.thread) !== turn.until) {
+          await askToRead(turn.thread);
+          work.collect(turn.thread, turn.until);
+        }
         failed.delete(turn.thread);
       } catch (e) {
         console.error(`${turn.thread}: ${String(e)}`);
@@ -141,14 +176,4 @@ async function keepPaths(db: Database) {
     }
     await Bun.sleep(10_000);
   }
-}
-
-async function eachOf<T>(items: T[], work: (item: T) => Promise<unknown>) {
-  const left = [...items];
-  await Promise.all(
-    Array.from({ length: 4 }, async () => {
-      for (let item = left.shift(); item !== undefined; item = left.shift())
-        await work(item);
-    }),
-  );
 }
