@@ -1,0 +1,69 @@
+import { expect, test } from "bun:test";
+import type { Mark } from "@plane/domain/marks";
+import type { Session, Step } from "@plane/domain/session";
+import { mark, start } from "@plane/domain/marks";
+import { stepsView, type Work } from "../src/coordination/work";
+
+const at = (minute: number) =>
+  new Date(Date.UTC(2026, 0, 1, 0, minute)).toISOString();
+const step = (
+  id: string,
+  visits: number[],
+  more: Partial<Step> = {},
+): Step => ({
+  id,
+  label: id,
+  note: `The ${id}`,
+  role: "main",
+  from: null,
+  state: "open",
+  topics: [],
+  visits: visits.map((message) => ({ message, at: at(message) })),
+  ...more,
+});
+const chat = (thread: string, marks: Mark[]): Session =>
+  marks.reduce(
+    (s, m) => mark(s, m, { at: at(9), heard: at(8) }),
+    start(thread, thread, "Water the garden", at(0)),
+  );
+const work = (title: string, minute: number): Work => ({
+  title,
+  uses: [],
+  links: [
+    {
+      kind: "pr",
+      project: "garden",
+      label: "#1",
+      title: "Add a hose",
+      url: "https://git.example/me/garden/pull/1",
+      state: "open",
+      at: at(minute),
+    },
+  ],
+});
+
+test("Work done on a side way showed at the main step before it, and steps the user had passed stayed open → follow each visit and close what was passed", () => {
+  const steps = [
+    step("hose", [1, 5]),
+    step("fence", [3], { role: "side", from: "unknown" }),
+    step("pump", []),
+  ];
+  const s = chat("a", [{ type: "steps", steps, whole: true }]);
+  const shown = (minute: number) =>
+    stepsView(s, work("A", minute)).filter((x) => x.links.length)[0].id;
+  expect([2, 3, 4, 6].map(shown)).toEqual(["hose", "fence", "fence", "hose"]);
+  expect(stepsView(s, work("A", 2))[1].from).toBe("hose");
+  const later = mark(
+    s,
+    { type: "steps", steps: [step("tap", [7])], whole: false },
+    { at: at(9), heard: null },
+  );
+  expect(
+    stepsView(later, work("A", 2)).map((x) => [x.id, x.state, x.now]),
+  ).toEqual([
+    ["hose", "done", false],
+    ["fence", "open", false],
+    ["tap", "open", true],
+    ["pump", "done", false],
+  ]);
+});

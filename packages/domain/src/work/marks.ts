@@ -1,6 +1,7 @@
-import type { Requirement, Route, Session, Topic } from "../session";
+import type { Requirement, Route, Session, Step, Topic } from "../session";
 import { newSession, newTopic } from "../topics";
 import { inherited } from "./goals";
+import { withSteps } from "./steps";
 
 export type Mark =
   | {
@@ -17,7 +18,8 @@ export type Mark =
   | { type: "delegate"; id: string; thread: string; bring: string }
   | { type: "project"; name: string }
   | { type: "want"; label: string }
-  | { type: "check"; number: number; check: Checked };
+  | { type: "check"; number: number; check: Checked }
+  | { type: "steps"; steps: Step[]; whole: boolean };
 type Checked = NonNullable<Requirement["check"]>;
 export type Moment = { at: string; heard: string | null };
 export class Refusal extends Error {}
@@ -86,6 +88,8 @@ export function mark(s: Session, m: Mark, now: Moment): Session {
       return want(s, m, now);
     case "check":
       return check(s, m);
+    case "steps":
+      return withSteps(s, m.steps, m.whole);
   }
 }
 
