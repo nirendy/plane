@@ -3,12 +3,12 @@ import { paths, type Mark } from "@plane/application/marks";
 import type { ReadingPermit } from "@plane/application/ports";
 import { pathReader, stepReader } from "@plane/application/reader";
 import { pathView, waitingView } from "@plane/application/view";
-import { projectsView } from "@plane/application/tasks";
+import { projectsView, type Project } from "@plane/application/tasks";
 import { smallModel } from "./adapters/codex";
 import { sharedFiles } from "./adapters/files";
 import { often } from "./adapters/forges";
 import { askToRead } from "./adapters/permit";
-import { knownProjects } from "./adapters/projects";
+import { describedProjects, knownProjects } from "./adapters/projects";
 import { openStore, readingLog, sqliteSessions } from "./adapters/sqlite";
 import {
   endedSince,
@@ -19,6 +19,7 @@ import {
 import { eachOf, workKeeper, type WorkKeeper } from "./work";
 
 const day = 86_400_000;
+const quarter = 900_000;
 
 export function localPath(thread: string) {
   const path = paths(sqliteSessions(openStore()));
@@ -64,7 +65,7 @@ export async function update(threads: string[]) {
     }
   });
   for (const problem of await work.refresh()) console.error(problem);
-  filesKeeper(db, work)();
+  filesKeeper(db, work)(await describedProjects());
   console.log(JSON.stringify(count));
 }
 
@@ -85,8 +86,17 @@ async function keepStates(work: WorkKeeper) {
 
 async function keepFiles(db: Database, work: WorkKeeper) {
   const save = filesKeeper(db, work);
+  let projects: Project[] = [];
+  let again = 0;
   for (;;) {
-    save();
+    if (Date.now() >= again) {
+      again = Date.now() + quarter;
+      projects = await describedProjects().catch((e: unknown) => {
+        console.error(`Projects: ${String(e)}`);
+        return projects;
+      });
+    }
+    save(projects);
     await Bun.sleep(3_000);
   }
 }
@@ -105,14 +115,15 @@ function filesKeeper(db: Database, work: WorkKeeper) {
     if (written.get(name) !== text) keep(text);
     written.set(name, text);
   };
-  return () => {
+  let shown: Project[] = [];
+  return (projects: Project[]) => {
     const sessions = store.sessions();
     try {
       write("waiting", waitingView(sessions), save.waiting);
     } catch (e) {
       console.error(`What waits for the user: ${String(e)}`);
     }
-    let changed = false;
+    let changed = shown !== projects;
     for (const s of sessions) {
       const version = `${s.revision} ${work.version()}`;
       const thread = s.threadId;
@@ -133,7 +144,8 @@ function filesKeeper(db: Database, work: WorkKeeper) {
         const found = work.of(session);
         return found ? [{ session, work: found }] : [];
       });
-      write("projects", projectsView(chats), save.projects);
+      write("projects", projectsView(chats, projects), save.projects);
+      shown = projects;
     } catch (e) {
       console.error(`Open tasks: ${String(e)}`);
     }

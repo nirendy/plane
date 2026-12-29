@@ -21,12 +21,27 @@ type Task = {
 };
 type Owned = { key: string; project: string; task: Task };
 
-type Chat = { id: string; title: string; goal: string; at: string };
+export type Project = {
+  name: string;
+  goal: string;
+  parts: { name: string; about: string }[];
+};
+type Chat = {
+  id: string;
+  title: string;
+  goal: string;
+  at: string;
+  part: string | null;
+  steps: Pick<
+    ReturnType<typeof stepsView>[number],
+    "id" | "label" | "role" | "state" | "now" | "since"
+  >[];
+};
 type Known = { session: Session; work: Work };
 
 const nowhere = "No project";
 
-export function projectsView(chats: Known[]) {
+export function projectsView(chats: Known[], described: Project[] = []) {
   const tasks = new Map<string, Owned>();
   for (const { key, project, task } of chats.flatMap(openTasks)) {
     const same = tasks.get(key);
@@ -38,9 +53,12 @@ export function projectsView(chats: Known[]) {
     chats.flatMap((chat) => memberships(chat, owned)),
     (m) => m.project,
   );
-  return [...new Set([...owned.keys(), ...members.keys()])]
+  const about = new Map(described.map((project) => [project.name, project]));
+  return [...new Set([...owned.keys(), ...members.keys(), ...about.keys()])]
     .map((project) => ({
       project,
+      goal: about.get(project)?.goal ?? "",
+      parts: about.get(project)?.parts ?? [],
       tasks: (owned.get(project) ?? []).map((o) => o.task),
       chats: (members.get(project) ?? [])
         .map((m) => m.chat)
@@ -52,20 +70,37 @@ export function projectsView(chats: Known[]) {
 }
 
 function memberships({ session: s, work }: Known, busy: Map<string, unknown>) {
-  const chat: Chat = {
+  const chat = {
     id: s.threadId ?? "",
     title: work.title,
     goal: s.topics[0].question,
     at: s.history.at(-1)?.at ?? "",
   };
+  const steps = stepsView(s, work).map(
+    ({ id, label, role, state, now, since }) => ({
+      id,
+      label,
+      role,
+      state,
+      now,
+      since,
+    }),
+  );
   const own = projectOf(s);
   const projects = projectsOf(s, work);
   const shown = projects.filter((name) => name === own || busy.has(name));
-  return (shown.length ? shown : [projects[0] ?? nowhere]).map((project) => ({
-    project,
-    chat,
-  }));
+  return (shown.length ? shown : [projects[0] ?? nowhere]).map((project) => {
+    const isOwn = project === own;
+    const place: Chat = {
+      ...chat,
+      part: isOwn ? partOf(s) : null,
+      steps: isOwn ? steps : [],
+    };
+    return { project, chat: place };
+  });
 }
+
+const partOf = (s: Session) => s.group.split(" / ")[1] ?? null;
 
 function openTasks({ session: s, work }: Known) {
   const threads = [{ id: s.threadId ?? "", title: work.title }];
