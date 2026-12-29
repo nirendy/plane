@@ -35,6 +35,9 @@ export function assess(value: unknown, route: Route, at: string): Attention {
         stance: t.stance,
         reason: text("reason", t.reason),
         source: text("source", t.source),
+        ...(t.statement === undefined
+          ? {}
+          : { statement: text("tenet statement", t.statement) }),
       };
     },
   );
@@ -50,7 +53,8 @@ export function assess(value: unknown, route: Route, at: string): Attention {
     recommendation: text("recommendation", data.recommendation),
     fallback: text("fallback", data.fallback),
     alternative: text("alternative", data.alternative),
-    tradeoffs: comparisons(tradeoffs),
+    tradeoffs: comparisons(tradeoffs, references),
+    ...(data.links === undefined ? {} : { links: links(data.links) }),
     tenets: references,
     ...(gap ? { gap } : {}),
   };
@@ -61,10 +65,34 @@ function rating(value: unknown): TradeoffLevel {
   throw Error("Use low, medium or high for each trade-off rating.");
 }
 
-function comparisons(items: unknown[]): Attention["tradeoffs"] {
+function links(value: unknown) {
+  if (!Array.isArray(value)) throw Error("Give a list of decision links.");
+  const labels = new Set<string>();
+  return value.map((v: unknown) => {
+    const item = record(v);
+    const label = text("link label", item.label);
+    const url = text("link URL", item.url);
+    if (!/^https?:\/\/[^\s@\\/?#]+(?:[/?#][^\s\\]*)?$/i.test(url))
+      throw Error("Give an HTTP or HTTPS link without credentials.");
+    if (labels.has(label.toLowerCase()))
+      throw Error("Use distinct link labels.");
+    labels.add(label.toLowerCase());
+    return { label, url };
+  });
+}
+
+function comparisons(
+  items: unknown[],
+  references: Attention["tenets"],
+): Attention["tradeoffs"] {
   const rows = items.map((item) => {
     const t = record(item);
+    const tenet =
+      t.tenet === undefined ? undefined : text("axis tenet", t.tenet);
+    if (tenet && references.filter((ref) => ref.id === tenet).length !== 1)
+      throw Error("Match each principle axis to exactly one cited tenet ID.");
     const row = {
+      ...(tenet ? { tenet } : {}),
       axis: text("axis", t.axis),
       recommended: text("recommended", t.recommended),
       alternative: text("alternative", t.alternative),

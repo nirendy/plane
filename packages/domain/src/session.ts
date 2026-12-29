@@ -22,6 +22,7 @@ export type Attention = {
   alternative: string;
   tradeoffs: {
     axis: string;
+    tenet?: string;
     recommended: string;
     alternative: string;
     levels?: { recommended: TradeoffLevel; alternative: TradeoffLevel };
@@ -31,7 +32,9 @@ export type Attention = {
     stance: "supports" | "conflicts";
     reason: string;
     source: string;
+    statement?: string;
   }[];
+  links?: { label: string; url: string }[];
   gap?: string;
 };
 export type Route = {
