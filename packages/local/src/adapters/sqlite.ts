@@ -34,6 +34,27 @@ export function readingLog(db: Database): ReadingLog {
   };
 }
 
+export type Memory = ReturnType<typeof sqliteMemory>;
+export function sqliteMemory(db: Database) {
+  db.run(
+    "CREATE TABLE IF NOT EXISTS remembered(key TEXT PRIMARY KEY,value TEXT NOT NULL)",
+  );
+  return {
+    get<T>(this: void, key: string): T | null {
+      const row = db
+        .query("SELECT value FROM remembered WHERE key=?")
+        .values(key)[0];
+      return row ? (JSON.parse(String(row[0])) as T) : null;
+    },
+    set(this: void, key: string, value: unknown) {
+      db.run("INSERT OR REPLACE INTO remembered VALUES(?,?)", [
+        key,
+        JSON.stringify(value),
+      ]);
+    },
+  };
+}
+
 export function sqliteSessions(db: Database): SessionStore {
   db.run(
     "CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY, thread TEXT UNIQUE, data TEXT NOT NULL, undo TEXT)",

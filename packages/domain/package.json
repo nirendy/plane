@@ -11,6 +11,7 @@
     "./marks": "./src/work/marks.ts"
   },
   "scripts": {
-    "check": "tsc -p tsconfig.json"
+    "check": "tsc-rs -p tsconfig.json",
+    "check:official": "tsc -p tsconfig.json"
   }
 }

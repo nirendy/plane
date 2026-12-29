@@ -10,13 +10,16 @@
     "./marks": "./src/coordination/marks.ts",
     "./outline": "./src/coordination/outline.ts",
     "./reader": "./src/coordination/reader.ts",
-    "./view": "./src/coordination/view.ts"
+    "./view": "./src/coordination/view.ts",
+    "./tasks": "./src/coordination/tasks.ts",
+    "./work": "./src/coordination/work.ts"
   },
   "dependencies": {
     "@plane/domain": "workspace:*"
   },
   "scripts": {
-    "check": "tsc -p tsconfig.json",
+    "check": "tsc-rs -p tsconfig.json",
+    "check:official": "tsc -p tsconfig.json",
     "test": "bun test ./tests"
   }
 }

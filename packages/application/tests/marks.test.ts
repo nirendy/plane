@@ -42,7 +42,14 @@ function setup() {
         heard: () => at(heard),
         said: (_, after) => {
           reads.push(`${after} → ${at(until)}`);
-          return [{ who: "user", text: "What about the garden?" }];
+          return [
+            {
+              who: "user",
+              text: "What about the garden?",
+              at: at(until),
+              number: until,
+            },
+          ];
         },
         ask: async () => ({ marks: answer() }),
         projects: () => Promise.reject(Error("no list")),

@@ -49,23 +49,62 @@ export function endedSince(since: string, path = statePath()): EndedTurn[] {
   }
 }
 
+type Line = Omit<Said, "text"> & { text: string | null };
+
 export function saidAfter(
   { thread, until }: EndedTurn,
   after: string,
   path = statePath(),
 ): Said[] {
+  const all = said(thread, after, until, path);
+  const found = all.length > 24 ? [...all.slice(0, 2), ...all.slice(-22)] : all;
+  return found.flatMap((line, i) =>
+    shortened(line, i === found.length - 1 ? 6000 : 1500),
+  );
+}
+
+export const everythingSaid = (
+  { thread, until }: EndedTurn,
+  path = statePath(),
+): Said[] =>
+  said(thread, "", until, path).flatMap((line) =>
+    shortened(line, line.who === "user" ? 700 : 400),
+  );
+
+const shortened = ({ text, ...line }: Line, room: number): Said[] =>
+  text?.trim()
+    ? [
+        {
+          ...line,
+          text:
+            text.length > room
+              ? `${text.slice(0, room / 2)}\n[…]\n${text.slice(-room / 2)}`
+              : text,
+        },
+      ]
+    : [];
+
+function said(thread: string, after: string, until: string, path: string) {
   const db = new Database(path, { readonly: true });
   try {
-    const all = db
-      .query<
-        { who: Said["who"]; text: string | null },
-        [string, string, string]
-      >(
-        `SELECT CASE m.role WHEN 'user' THEN 'user' ELSE 'agent' END who,
-      json_extract(m.payload_json,'$.text') text
+    return db
+      .query<Line, [string, string, string]>(
+        `WITH heard AS (
+        SELECT m.message_id, m.created_at, m.rowid place,
+          coalesce(${byUser},0) own
+        FROM orchestration_v2_projection_messages m
+        WHERE m.thread_id=?1 AND m.role='user'),
+      numbered AS (
+        SELECT message_id,
+          ROW_NUMBER() OVER (ORDER BY created_at,place) number
+        FROM heard WHERE own=(SELECT MAX(own) FROM heard))
+      SELECT CASE m.role WHEN 'user' THEN 'user' ELSE 'agent' END who,
+        json_extract(m.payload_json,'$.text') text, m.created_at "at",
+        n.number
       FROM orchestration_v2_projection_messages m
-      WHERE m.thread_id=? AND m.created_at>? AND m.created_at<=? AND (
-        (${byUser})
+      LEFT JOIN numbered n USING(message_id)
+      WHERE m.thread_id=?1 AND m.created_at>?2 AND m.created_at<=?3 AND (
+        n.number IS NOT NULL
         OR (m.role='assistant' AND NOT EXISTS (
           SELECT 1 FROM orchestration_v2_projection_messages later
           WHERE later.run_id=m.run_id AND later.role='assistant'
@@ -73,21 +112,6 @@ export function saidAfter(
       ORDER BY m.created_at, m.rowid`,
       )
       .all(thread, after, until);
-    const found =
-      all.length > 24 ? [...all.slice(0, 2), ...all.slice(-22)] : all;
-    return found.flatMap(({ who, text }, i) => {
-      if (!text?.trim()) return [];
-      const room = i === found.length - 1 ? 6000 : 1500;
-      return [
-        {
-          who,
-          text:
-            text.length > room
-              ? `${text.slice(0, room / 2)}\n[…]\n${text.slice(-room / 2)}`
-              : text,
-        },
-      ];
-    });
   } finally {
     db.close();
   }

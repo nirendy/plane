@@ -46,8 +46,14 @@ export interface ReadingLog {
   until(this: void, thread: string): string;
   save(this: void, turn: EndedTurn): void;
 }
-export type Said = { who: "user" | "agent"; text: string };
+export type Said = {
+  who: "user" | "agent";
+  text: string;
+  at: string;
+  number: number | null;
+};
 export type TurnReader = (turn: EndedTurn, after: string) => Said[];
+export type WholeReader = (turn: EndedTurn) => Said[];
 export type SmallModel = (prompt: string, schema: object) => Promise<unknown>;
 export type ProjectList = () => Promise<string[]>;
 export type ReadingPermit = (thread: string) => Promise<void>;

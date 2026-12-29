@@ -17,6 +17,8 @@ jobs:
       - run: bun install --frozen-lockfile --ignore-scripts
       - name: Verify workspaces, browser, tests and tools
         run: bun run verify
+        env:
+          TYPECHECK_SCRIPT: check:official
       - name: Lint and audit workflows
         run: |
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.9

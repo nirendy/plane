@@ -9,6 +9,7 @@
     "@plane/domain": "workspace:*"
   },
   "scripts": {
-    "check": "tsc -p tsconfig.json"
+    "check": "tsc-rs -p tsconfig.json",
+    "check:official": "tsc -p tsconfig.json"
   }
 }
