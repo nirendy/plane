@@ -206,3 +206,35 @@ test("One pull request showed once for each chat and again as a question to merg
   expect(garden.tasks).toHaveLength(1);
   expect(garden.tasks[0].threads.map((t) => t.title)).toEqual(["A", "B"]);
 });
+
+test("Changing topics hid a missing request → show its step until the request works", () => {
+  const s = chat("a", [
+    {
+      type: "open",
+      id: "water",
+      under: "root",
+      question: "Water?",
+      detour: false,
+    },
+    { type: "want", label: "Water the beans" },
+    { type: "check", number: 1, check: { state: "partly", note: "Only half" } },
+    {
+      type: "steps",
+      steps: [step("hose", [1], { topics: ["water"] }), step("tap", [2])],
+      whole: true,
+    },
+  ]);
+  const hose = (session: Session) => stepsView(session, work("A", 2))[0];
+  expect(hose(s).state).toBe("open");
+  expect(hose(s).now).toBe(false);
+  const done = mark(
+    s,
+    {
+      type: "check",
+      number: 1,
+      check: { state: "works", note: "All watered" },
+    },
+    { at: at(10), heard: null },
+  );
+  expect(hose(done).state).toBe("done");
+});
