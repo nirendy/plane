@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { dataFolder } from "./sqlite";
 
 export type Rule = {
   kind: "workflow" | "skill" | "pattern" | "tenet";
@@ -8,6 +9,7 @@ export type Rule = {
   read?: string;
   url?: string;
 };
+export type Offer = { kind: string; list: string };
 export type Records = {
   owners: string[];
   hidden: string[];
@@ -16,11 +18,13 @@ export type Records = {
   forges: Record<string, string>;
   issues: { find: string; result: string; state: string; url?: string }[];
   uses: Rule[];
+  offers: Offer[];
+  mayRead: string;
 };
 
 export function records(): Records {
-  const file = process.env.PLANE_RECORDS;
-  const known: Partial<Records> = file
+  const file = process.env.PLANE_RECORDS ?? `${dataFolder()}/records.json`;
+  const known: Partial<Records> = existsSync(file)
     ? JSON.parse(readFileSync(file, "utf8"))
     : {};
   return {
@@ -31,6 +35,8 @@ export function records(): Records {
     forges: {},
     issues: [],
     uses: [],
+    offers: [],
+    mayRead: "",
     ...known,
   };
 }

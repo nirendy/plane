@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
 import type { ChatLink } from "@plane/application/connections";
-import { byUser } from "./runs";
+import { byUser, saidBefore } from "./runs";
 
 const room = 140;
 const chatLink = /t3-thread:\/\/v2\/[^/\s)]+\/([^\s)\]"\\]+)/g;
@@ -56,7 +56,7 @@ export function chatLinks(
             thread: parent.thread,
             how: "from" as const,
             at: began,
-            words: saidBefore(db, parent.thread, began),
+            words: around(plain(saidBefore(db, parent.thread, began)), ""),
           },
         ]
       : []),
@@ -65,7 +65,7 @@ export function chatLinks(
         thread: chat,
         how: "to" as const,
         at,
-        words: saidBefore(db, thread, at),
+        words: around(plain(saidBefore(db, thread, at)), ""),
       })),
     ),
     ...heard.flatMap(({ at, text, context }) =>
@@ -100,18 +100,6 @@ const chatsIn = (text: string | null) => [
     ),
   ),
 ];
-
-function saidBefore(db: Database, thread: string, at: string) {
-  const last = db
-    .query<{ text: string }, [string, string]>(
-      `SELECT json_extract(m.payload_json,'$.text') text
-      FROM orchestration_v2_projection_messages m
-      WHERE m.thread_id=? AND m.created_at<=? AND ${byUser}
-      ORDER BY m.created_at DESC LIMIT 1`,
-    )
-    .get(thread, at);
-  return around(plain(last?.text ?? ""), "");
-}
 
 const comment = (link: string) =>
   (/[?&]comment=([^&)]*)/.exec(link)?.[1] ?? "")

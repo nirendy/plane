@@ -4,11 +4,13 @@ import { checklist, outline } from "@plane/application/outline";
 import type { Mark } from "@plane/application/marks";
 import { checkStates, type Session } from "@plane/domain/session";
 import { localPath, update, watch } from "@plane/local/marks";
+import { relatedTo } from "@plane/local/related";
 import { exchange } from "./agent";
 
 const usage = `Keep the path of this conversation while you work. The user and other agents read it.
 
 plane shows the path
+plane related "what you plan to do"
 plane open "question" [--detour] [--under ID]
 plane close ID "what you chose, over what, and why"
 plane park ID "what would bring it back"
@@ -18,6 +20,7 @@ plane delegate ID THREAD "what to bring back"
 plane goal "what the user wants from this conversation"
 plane want "what the user asked for"
 plane check NUMBER ${checkStates.join("|")} "where the user can see it, what is missing, or why it was dropped"
+Run related before you plan a change or choose an approach. It takes about 20 seconds and lists connected chats, open pull requests, earlier answers, decisions and patterns. Check what you use, and tell the user what changed your plan.
 Open the main question of the conversation first. State the goal again when a request no longer fits it, and show the user the new words. A new question goes under the current one, so add --under root for a separate one.
 Mark a new question, a choice, a detour or something the user must do. Do not mark your own steps.
 Close only what needs nothing more from anyone. Hand off a pull request to merge, a review or a question for the user.
@@ -35,6 +38,10 @@ try {
   else {
     const thread = process.env.T3CODE_THREAD_ID;
     if (!thread) throw Error("Run this inside a T3 conversation.");
+    if (verb === "related") {
+      console.log(await relatedLines(thread, rest.join(" ")));
+      process.exit();
+    }
     const path = localPath(thread);
     const s = verb ? path.save(parse(path.session())) : path.session();
     console.log(
@@ -50,6 +57,17 @@ try {
 } catch (e) {
   console.error(e instanceof Error ? e.message : e);
   process.exit(1);
+}
+
+async function relatedLines(thread: string, words: string) {
+  const { related, searched, problems } = await relatedTo(thread, words);
+  return [
+    `${related.length || "None"} of ${searched} fit, the most useful first.`,
+    ...related.map(({ kind, text, where, why }) =>
+      [`- ${why}`, `  ${kind}: ${text.slice(0, 300)}`, `  ${where}`].join("\n"),
+    ),
+    ...problems.map((problem) => `Not searched: ${problem.slice(0, 200)}`),
+  ].join("\n");
 }
 
 function parse(s: Session | undefined): Mark {
