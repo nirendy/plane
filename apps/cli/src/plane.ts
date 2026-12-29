@@ -10,6 +10,7 @@ import { exchange } from "./agent";
 const usage = `Keep the path of this conversation while you work. The user and other agents read it.
 
 plane shows the path
+plane recover  Find unchecked requests in this conversation if it has no list yet
 plane related "what you plan to do"
 plane open "question" [--detour] [--under ID]
 plane close ID "what you chose, over what, and why"
@@ -46,7 +47,14 @@ try {
       process.exit();
     }
     const path = localPath(thread);
-    const s = verb ? path.save(parse(path.session())) : path.session();
+    if (verb === "recover") {
+      if (rest.length) throw Error(usage);
+      await path.recover();
+    }
+    const s =
+      verb && verb !== "recover"
+        ? path.save(parse(path.session()))
+        : path.session();
     console.log(
       s
         ? [

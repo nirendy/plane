@@ -3,9 +3,14 @@ import { reconcilePulls } from "@plane/application/work";
 import { connectionsOf } from "@plane/application/connections";
 import { paths, type Mark } from "@plane/application/marks";
 import type { ReadingPermit } from "@plane/application/ports";
-import { pathReader, stepReader } from "@plane/application/reader";
+import {
+  pathReader,
+  stepReader,
+  recoverRequests,
+} from "@plane/application/reader";
 import { pathView, waitingView } from "@plane/application/view";
 import { projectsView, type Project } from "@plane/application/tasks";
+import { userMessages } from "./adapters/t3/chats";
 import { smallModel } from "./adapters/codex";
 import { sharedFiles } from "./adapters/files";
 import { often } from "./adapters/forges";
@@ -24,9 +29,26 @@ const day = 86_400_000;
 const quarter = 900_000;
 
 export function localPath(thread: string) {
-  const path = paths(sqliteSessions(openStore()));
+  const db = openStore();
+  const store = sqliteSessions(db);
+  const path = paths(store);
   return {
     session: () => path.at(thread),
+    async recover() {
+      const s = path.at(thread);
+      if (!s) throw Error("Open the main question first.");
+      if (s.requirements || s.agreedAt)
+        throw Error("This path already has a list.");
+      if (s.control && s.control.mode !== "open")
+        throw Error("This path is paused.");
+      await askToRead(thread);
+      const next = await recoverRequests(s, userMessages(thread), smallModel);
+      db.transaction(() => {
+        if (store.latest(s.id)?.revision !== s.revision)
+          throw Error("The path changed while it was read.");
+        store.write(next, s);
+      }).immediate();
+    },
     save(m: Mark) {
       const at = new Date().toISOString();
       return path.save(thread, m, {
