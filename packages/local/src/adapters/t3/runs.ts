@@ -41,6 +41,25 @@ export function lastHeard(
   }
 }
 
+export function lastSaid(thread: string, path = statePath()) {
+  const db = new Database(path, { readonly: true });
+  try {
+    return saidBefore(db, thread, new Date().toISOString());
+  } finally {
+    db.close();
+  }
+}
+
+export const saidBefore = (db: Database, thread: string, at: string) =>
+  db
+    .query<{ text: string | null }, [string, string]>(
+      `SELECT json_extract(m.payload_json,'$.text') text
+      FROM orchestration_v2_projection_messages m
+      WHERE m.thread_id=? AND m.created_at<=? AND ${byUser}
+      ORDER BY m.created_at DESC LIMIT 1`,
+    )
+    .get(thread, at)?.text ?? "";
+
 export function endedSince(since: string, path = statePath()): EndedTurn[] {
   if (!existsSync(path)) return [];
   const db = new Database(path, { readonly: true });

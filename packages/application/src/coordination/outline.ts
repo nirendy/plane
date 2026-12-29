@@ -5,11 +5,18 @@ export function outline(s: Session, under: string | null = null, depth = 0) {
     .filter((t) => t.parent === under)
     .flatMap((t): string[] => {
       const waits = t.state === "open" && s.routes?.[t.id]?.owner === "user";
+      const last =
+        !waits &&
+        t.state === "open" &&
+        s.history.findLast(
+          (h) => h.topic === t.id && !h.text.startsWith("[project] "),
+        )?.text;
       const line = [
         `${"  ".repeat(depth)}${t.id}`,
         ...(t.id === s.focus ? ["current"] : []),
         t.parent ? t.state : "main question",
         ...(waits ? [`waits for the user: ${t.next}`] : []),
+        ...(last && last.startsWith("[withdraw] ") ? [last] : []),
         t.question,
       ].join(" | ");
       return [line, ...outline(s, t.id, depth + 1)];

@@ -211,6 +211,14 @@ export function applyUser(
   }
 }
 
+export function userEdits(s: Session) {
+  return new Set(
+    s.history
+      .filter((h) => h.who === "user" && h.text.startsWith(editMarker))
+      .map((h) => h.topic),
+  );
+}
+
 export function applyAgent(
   at: string,
   s: Session,
@@ -220,11 +228,7 @@ export function applyAgent(
   find(s, target);
   const answer = required(result.answer, "answer");
   check(Array.isArray(result.topics), "Invalid topics");
-  const locked = new Set(
-    s.history
-      .filter((h) => h.who === "user" && h.text.startsWith(editMarker))
-      .map((h) => h.topic),
-  );
+  const locked = userEdits(s);
   const merged = new Map(s.topics.map((t) => [t.id, t]));
   const seen = new Set<string>();
   for (const t of result.topics) {
