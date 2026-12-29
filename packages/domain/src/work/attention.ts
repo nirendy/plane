@@ -12,6 +12,13 @@ function text(field: string, value: unknown) {
   return value.trim();
 }
 
+function judgment(value: unknown): NonNullable<Attention["judgment"]> {
+  const { level, reason } = record(value);
+  if (level !== "essential" && level !== "helpful" && level !== "low")
+    throw Error("Estimate personal judgment as essential, helpful or low.");
+  return { level, reason: text("judgment reason", reason) };
+}
+
 export function assess(value: unknown, route: Route, at: string): Attention {
   const data = record(value);
   const { level, priority, tradeoffs, tenets } = data;
@@ -38,12 +45,18 @@ export function assess(value: unknown, route: Route, at: string): Attention {
       };
     },
   );
+  if (level === "agent" && data.reply !== undefined)
+    throw Error("Do not suggest a user reply for an agent action.");
   const gap = data.gap === undefined ? undefined : text("gap", data.gap);
   if (!gap && !references.some((t) => t.stance === "supports"))
     throw Error("Cite a supporting tenet or describe the gap.");
   return {
     level,
     priority,
+    ...(data.reply === undefined ? {} : { reply: text("reply", data.reply) }),
+    ...(data.judgment === undefined
+      ? {}
+      : { judgment: judgment(data.judgment) }),
     ...(level === "now" ? { raised: route.attention?.raised ?? at } : {}),
     blocked: text("blocked", data.blocked),
     delay: text("delay", data.delay),

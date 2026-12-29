@@ -3,7 +3,7 @@ import { parseArgs } from "node:util";
 import { checklist, outline } from "@plane/application/outline";
 import type { Mark } from "@plane/application/marks";
 import { checkStates, type Session } from "@plane/domain/session";
-import { localPath, update, watch } from "@plane/local/marks";
+import { feedback, localPath, update, watch } from "@plane/local/marks";
 import { relatedTo } from "@plane/local/related";
 import { exchange } from "./agent";
 
@@ -18,6 +18,7 @@ plane park ID "what would bring it back"
 plane return ID
 plane handoff ID "what the user must do" [ASSESSMENT_JSON]
 plane assess ID ASSESSMENT_JSON
+plane feedback [--all]  Count explicit feedback by month and judgment in this chat or across permitted local paths
 plane revise ID "clearer question" "same action with context"
 plane withdraw ID "evidence that the user no longer needs to act"
 plane delegate ID THREAD "what to bring back"
@@ -29,7 +30,9 @@ Open the main question of the conversation first. State the goal again when a re
 Mark a new question, a choice, a detour or something the user must do. Do not mark your own steps.
 Check the latest reply and live result first. Apply Pareto: hand off only actions the user alone must take. Use now only if an important outcome stops or waiting costs something. Use later if work can continue. For a safe default within your authority, assess an agent topic as agent instead. No assessment means not triaged, never urgent by default.
 Give the assessment with a new handoff, or assess an existing one without asking again. Changing urgency does not change the owner or grant approval.
-ASSESSMENT_JSON: {"level":"now|later|agent","priority":"high|normal|low","blocked":"which outcome stops","delay":"cost of waiting","recommendation":"preferred choice","fallback":"without a reply","alternative":"other choice","tradeoffs":[{"axis":"what matters","recommended":"gain or cost","alternative":"gain or cost"}],"tenets":[{"id":"checked ID","stance":"supports|conflicts","reason":"why","source":"where to verify"}],"gap":"what the tenets leave open"}
+ASSESSMENT_JSON: {"level":"now|later|agent","priority":"high|normal|low","judgment":{"level":"essential|helpful|low","reason":"what only the user knows or controls"},"reply":"exact suggested answer","blocked":"which outcome stops","delay":"cost of waiting","recommendation":"preferred choice","fallback":"without a reply","alternative":"other choice","tradeoffs":[{"axis":"what matters","recommended":"gain or cost","alternative":"gain or cost"}],"tenets":[{"id":"checked ID","stance":"supports|conflicts","reason":"why","source":"where to verify"}],"gap":"what the tenets leave open"}
+Estimate judgment separately from priority and timing. Essential: a personal fact, preference or permission is indispensable. Helpful: the user's input could improve a safe default. Low: existing evidence usually settles it. Leave it out if unknown. A low estimate never grants permission.
+Suggest a reply only for a clear choice, not an unverified fact, completed action or agent task. Agreement covers only those words. Reconsider the suggestion after disagreement. Rework or withdraw a bad question. Neither means consent or the opposite choice.
 Cite accepted tenets on both sides. Omit gap if none. If none apply use an empty list and explain the gap. Never invent a conflict.
 Revise wording without asking again. For a different action, hand off again. Withdraw a mistaken or obsolete ask back to the agent, never an unanswered decision. Withdrawal is not approval. Close only what needs nothing more from anyone.
 Start a handoff with the action. Ask for a merge in a sentence of its own, "Merge REPOSITORY #NUMBER.", so a reader can tell when it is done.
@@ -42,7 +45,19 @@ try {
     await exchange([verb, ...rest]);
   else if (verb === "watch") await watch();
   else if (verb === "update") await update(rest);
-  else if (verb === "--help") console.log(usage);
+  else if (verb === "feedback") {
+    const { values } = parseArgs({
+      args: rest,
+      options: { all: { type: "boolean" } },
+    });
+    console.log(
+      JSON.stringify(
+        await feedback(
+          values.all ? undefined : (process.env.T3CODE_THREAD_ID ?? ""),
+        ),
+      ),
+    );
+  } else if (verb === "--help") console.log(usage);
   else {
     const thread = process.env.T3CODE_THREAD_ID;
     if (!thread) throw Error("Run this inside a T3 conversation.");

@@ -60,6 +60,26 @@ test("A later automatic turn hid the user's message → keep the last one they w
     expect(endedSince("2026-01-05", path)).toEqual([
       { thread: "demo", until: "2026-01-05T01" },
     ]);
+    const ticket = {
+      question: "Day:\nWhich?",
+      request: "Pick a day.",
+      reply: "Friday.",
+      judgment: "essential",
+    };
+    const reply = (kind: string) =>
+      `My reply on the map, about “${ticket.question}”:\n\n> ${ticket.request}\n\nTicket feedback: ${kind}; judgment: essential\nFriday.`;
+    const heard = (request = ticket.request) =>
+      lastHeard(
+        { thread: "demo", until: "2026-02", ticket: { ...ticket, request } },
+        path,
+      );
+    turn({ createdBy: "user", text: reply("disagree") });
+    turn({ createdBy: "user", text: reply("bad-question") });
+    turn({ createdBy: "agent", text: reply("agree") });
+    expect(heard()).toBe("2026-01-05");
+    turn({ createdBy: "user", text: reply("agree") });
+    expect(heard()).toBe("2026-01-09");
+    expect(heard("Pick a second day.")).toBe("2026-01-05");
   } finally {
     db.close();
     rmSync(dir, { recursive: true });
