@@ -107,7 +107,7 @@ const names = (projects: string[]) => projects.map((p) => p.split(":")[0]);
 
 type ReaderMark = Exclude<
   Mark,
-  { type: "delegate" | "goal" | "check" | "steps" }
+  { type: "delegate" | "revise" | "withdraw" | "goal" | "check" | "steps" }
 >;
 const fields: {
   [T in ReaderMark["type"]]: Record<
@@ -193,8 +193,8 @@ Rules:
 - Use the fewest marks that keep the path true. Usually that is one or two. When the same topic goes on and nothing changed, or the path already says it, answer with no marks. A follow-up, a correction or a detail of the current topic is not a new topic.
 - Never open a topic for the agent's own steps.
 - The main question stays open and cannot be closed, parked or handed off. When it is the current topic and something is left for the user, open a topic for that first.
-- An unmerged pull request or an unanswered question for the user is never closed. Use handoff.
-- An offer by the agent to do more is not a handoff.
+- Hand off only when the latest messages show that progress needs an action only the user can take. Say what the choice changes. An offer, an optional test, a draft or a check the agent can do is not a handoff.
+- Keep unanswered decisions open. Do not repeat an ask the user answered or the agent withdrew. A reply on another topic is not an answer.
 - Look at each request in the user's messages. Add a want when nothing under "Asked for" covers it. A question, an answer to the agent or a single step such as a merge, an install or a new try is not a want. Never add what only the agent suggested.
 - Close only what the messages show is finished, and only topics that are open. Close the topics under it first.
 - Write a question in at most 75 characters and a result in at most 110. Use short, simple English and address the user as "you".
