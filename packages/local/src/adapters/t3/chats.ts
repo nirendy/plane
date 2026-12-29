@@ -1,10 +1,9 @@
 import type { Database } from "bun:sqlite";
 import type { ChatLink } from "@plane/application/connections";
-import { byUser } from "./runs";
+import { byUser, quote, citation } from "./runs";
 
 const room = 140;
 const chatLink = /t3-thread:\/\/v2\/[^/\s)]+\/([^\s)\]"\\]+)/g;
-const quote = /\[[^\]]*\]\(t3-citation:\/\/v1\/[^/]+\/([^/]+)\/[^)\s]*\)/g;
 const reference = /\[([^\]]*)\]\([^)\s]+\)/g;
 
 type Heard = { at: string; text: string; context: string | null };
@@ -114,11 +113,7 @@ function saidBefore(db: Database, thread: string, at: string) {
 }
 
 const comment = (link: string) =>
-  (/[?&]comment=([^&)]*)/.exec(link)?.[1] ?? "")
-    .replaceAll("+", " ")
-    .replace(/%[0-9a-f]{2}(?:%[0-9a-f]{2})*/gi, decodeURIComponent)
-    .replace(/\s+/g, " ")
-    .trim();
+  citation(link).get("comment")?.replace(/\s+/g, " ").trim() ?? "";
 
 const plain = (text: string) =>
   text

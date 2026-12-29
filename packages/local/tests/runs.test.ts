@@ -3,7 +3,12 @@ import { Database } from "bun:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { endedSince, lastHeard } from "../src/adapters/t3/runs";
+import {
+  endedSince,
+  everythingSaid,
+  lastHeard,
+  saidAfter,
+} from "../src/adapters/t3/runs";
 
 test("A later automatic turn hid the user's message → keep the last one they wrote", () => {
   const dir = mkdtempSync(join(tmpdir(), "plane-runs-"));
@@ -55,6 +60,36 @@ test("A later automatic turn hid the user's message → keep the last one they w
     expect(endedSince("2026-01-05", path)).toEqual([
       { thread: "demo", until: "2026-01-05T01" },
     ]);
+  } finally {
+    db.close();
+    rmSync(dir, { recursive: true });
+  }
+});
+
+test("A long quoted reply hid the user's correction → read the comment before shortening the turn", () => {
+  const dir = mkdtempSync(join(tmpdir(), "plane-reply-"));
+  const path = join(dir, "t3.sqlite");
+  const db = new Database(path);
+  try {
+    db.run(
+      "CREATE TABLE orchestration_v2_projection_messages(message_id,thread_id,run_id,role,created_at,payload_json)",
+    );
+    const quote = (comment: string) =>
+      `[Assistant quote](t3-citation://v1/env/thread/msg?text=Try+${"x".repeat(4000)}&comment=${comment})`;
+    const text = `${quote("").repeat(2)}${quote("Keep+it%3F")} ${quote("Remove+it")}${quote("").repeat(2)} Check both.`;
+    db.run(
+      "INSERT INTO orchestration_v2_projection_messages VALUES('m','demo','r','user','1',?)",
+      [JSON.stringify({ createdBy: "user", text })],
+    );
+    const turn = { thread: "demo", until: "2" };
+    for (const read of [
+      everythingSaid(turn, path),
+      saidAfter(turn, "", path),
+    ]) {
+      expect(read[0].text).toContain("Keep it?");
+      expect(read[0].text).toContain("Remove it");
+      expect(read[0].text).toContain("Check both.");
+    }
   } finally {
     db.close();
     rmSync(dir, { recursive: true });

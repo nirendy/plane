@@ -3,6 +3,19 @@ import { existsSync } from "node:fs";
 import type { EndedTurn, Said } from "@plane/application/ports";
 import { statePath } from "./activity";
 
+export const quote =
+  /\[[^\]]*\]\(t3-citation:\/\/v1\/[^/]+\/([^/]+)\/[^)\s]*\)/g;
+
+export const citation = (link: string) =>
+  new URLSearchParams(link.slice(link.indexOf("?"), -1));
+
+function reply(link: string, room: number) {
+  const query = citation(link);
+  const source = query.get("text") ?? "";
+  const excerpt = source.length > room ? source.slice(0, room) + "…" : source;
+  return `[Agent said: ${excerpt}] ${query.get("comment") ?? ""}`;
+}
+
 export const byUser = `m.role='user' AND (
   json_extract(m.payload_json,'$.createdBy')='user'
   OR char(10)||json_extract(m.payload_json,'$.text')
@@ -71,8 +84,14 @@ export const everythingSaid = (
     shortened(line, line.who === "user" ? 700 : 400),
   );
 
-const shortened = ({ text, ...line }: Line, room: number): Said[] =>
-  text?.trim()
+function shortened({ text, ...line }: Line, room: number): Said[] {
+  if (line.who === "user" && text?.includes("t3-citation://")) {
+    const words = text.replace(quote, (link) => reply(link, 0));
+    const space = Math.max(0, room - words.length);
+    const each = Math.floor(space / (text.match(quote)?.length || 1));
+    text = each ? text.replace(quote, (link) => reply(link, each)) : words;
+  }
+  return text?.trim()
     ? [
         {
           ...line,
@@ -83,6 +102,7 @@ const shortened = ({ text, ...line }: Line, room: number): Said[] =>
         },
       ]
     : [];
+}
 
 function said(thread: string, after: string, until: string, path: string) {
   const db = new Database(path, { readonly: true });
