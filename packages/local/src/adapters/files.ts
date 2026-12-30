@@ -1,4 +1,10 @@
-import { mkdirSync, renameSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 import { dataFolder } from "./sqlite";
 
 export function sharedFiles() {
@@ -6,6 +12,7 @@ export function sharedFiles() {
   mkdirSync(`${folder}/paths`, { recursive: true, mode: 0o700 });
   const save = (name: string, text: string) => {
     const file = `${folder}/${name}.json`;
+    if (existsSync(file) && readFileSync(file, "utf8") === text) return;
     writeFileSync(`${file}.new`, text, { mode: 0o600 });
     renameSync(`${file}.new`, file);
   };

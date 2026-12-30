@@ -125,7 +125,7 @@ export function sqliteSessions(db: Database): SessionStore {
   return {
     sessions,
     latest,
-    write,
+    write: write.immediate,
     undo(id) {
       const row = db
         .query("SELECT undo FROM sessions WHERE id=?")
