@@ -17,7 +17,13 @@ export type Mark =
   | { type: "return"; id: string }
   | { type: "handoff"; id: string; bring: string; attention?: unknown }
   | { type: "assess"; id: string; attention: unknown }
-  | { type: "revise"; id: string; question: string; bring: string }
+  | {
+      type: "revise";
+      id: string;
+      question: string;
+      bring: string;
+      attention?: unknown;
+    }
   | { type: "withdraw"; id: string; reason: string }
   | { type: "delegate"; id: string; thread: string; bring: string }
   | { type: "project"; name: string }
@@ -122,7 +128,13 @@ export function mark(s: Session, m: Mark, now: Moment): Session {
       return save(s, now, {
         topic: { ...topic, question, next },
         text: `[revise] ${question} ${next}`,
-        route: { asked: askedAt(s, topic) },
+        route: {
+          asked: askedAt(s, topic),
+          attention:
+            m.attention === undefined
+              ? undefined
+              : assess(m.attention, route, now.at),
+        },
       });
     }
     case "delegate": {
