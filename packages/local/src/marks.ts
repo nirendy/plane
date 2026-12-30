@@ -16,7 +16,7 @@ import { sharedFiles } from "./adapters/files";
 import { often } from "./adapters/forges";
 import { askToRead } from "./adapters/permit";
 import { describedProjects } from "./adapters/projects";
-import { openStore, sqliteSessions, sqliteMemory } from "./adapters/sqlite";
+import { openStore, sqliteMemory, sqliteSessions } from "./adapters/sqlite";
 import { records } from "./adapters/records";
 import {
   feedbackReport,
@@ -61,7 +61,7 @@ export function localPath(thread: string, standalone = false) {
     session: () => path.at(thread),
     review(expected?: string) {
       const memory = sqliteMemory(db);
-      return db
+      const result = db
         .transaction(() => {
           const session = path.at(thread);
           if (!session)
@@ -100,6 +100,8 @@ export function localPath(thread: string, standalone = false) {
           return { session, key, decisions, links: work?.links ?? [] };
         })
         .immediate();
+      if (expected !== undefined && !standalone) publishSaved(db);
+      return result;
     },
     async recover() {
       const s = path.at(thread);
@@ -115,6 +117,7 @@ export function localPath(thread: string, standalone = false) {
           throw Error("The path changed while it was read.");
         store.write(next, s);
       }).immediate();
+      if (!standalone) publishSaved(db);
     },
     save(m: Mark) {
       const at = new Date().toISOString();
@@ -134,7 +137,7 @@ export function localPath(thread: string, standalone = false) {
           steps: m.steps.map((step) => ({ ...step, visits: [start] })),
         };
       }
-      return path.save(thread, m, {
+      const saved = path.save(thread, m, {
         at,
         heard: standalone
           ? promptTime(thread)
@@ -144,6 +147,8 @@ export function localPath(thread: string, standalone = false) {
               ...("id" in m ? ticketFor(path.at(thread), m.id) : {}),
             }),
       });
+      if (!standalone) publishSaved(db);
+      return saved;
     },
   };
 }
@@ -209,7 +214,8 @@ export async function update(threads: string[]) {
     }
   });
   for (const problem of await work.refresh()) console.error(problem);
-  filesKeeper(db, work)(await describedProjects());
+  await refreshProjects(db);
+  filesKeeper(db, work)();
   console.log(JSON.stringify(count));
 }
 
@@ -220,41 +226,53 @@ async function keepStates(work: WorkKeeper) {
   }
 }
 
+const descriptions = "project descriptions";
+async function refreshProjects(db: Database) {
+  if (!process.env.PLANE_PROJECTS) return;
+  const projects = await describedProjects();
+  sqliteMemory(db).set(descriptions, projects);
+}
+
+export function publishSaved(db: Database) {
+  try {
+    filesKeeper(db)();
+  } catch (e) {
+    console.error(
+      `Saved in Plane, but could not refresh shared views: ${String(e)}`,
+    );
+  }
+}
+
 async function keepFiles(db: Database, work: WorkKeeper) {
   const save = filesKeeper(db, work);
-  let projects: Project[] = [];
   let again = 0;
   for (;;) {
     if (Date.now() >= again) {
       again = Date.now() + quarter;
-      projects = await describedProjects().catch((e: unknown) => {
-        console.error(`Projects: ${String(e)}`);
-        return projects;
-      });
+      await refreshProjects(db).catch((e: unknown) =>
+        console.error(`Projects: ${String(e)}`),
+      );
     }
-    save(projects);
+    try {
+      save();
+    } catch (e) {
+      console.error(`Shared views: ${String(e)}`);
+    }
     await Bun.sleep(3_000);
   }
 }
 
-function filesKeeper(db: Database, work: WorkKeeper) {
+function filesKeeper(db: Database, work?: WorkKeeper) {
   const store = sqliteSessions(db);
   const save = sharedFiles();
-  const memory = sqliteMemory(db);
   const seen = new Map<string, string>();
-  const written = new Map<string, string>();
-  const write = (
-    name: string,
-    value: unknown,
-    keep: (text: string) => void,
-  ) => {
-    const text = JSON.stringify(value);
-    if (written.get(name) !== text) keep(text);
-    written.set(name, text);
-  };
-  let shown: Project[] = [];
+  const memory = sqliteMemory(db);
+  let shown = "";
   let waitingFor = "";
-  return (projects: Project[]) => {
+  return db.transaction(publish).immediate;
+  function publish() {
+    const projects = memory.get<Project[]>(descriptions) ?? [];
+    const catalog = JSON.stringify(projects);
     const sessions = store.sessions();
     const reviews = new Map(
       sessions.flatMap((s) => {
@@ -264,7 +282,7 @@ function filesKeeper(db: Database, work: WorkKeeper) {
     );
     const turns = userTurns([...reviews.keys()]);
     const versionOf = (s: (typeof sessions)[number]) =>
-      `${s.revision} ${work.version()} ${reviews.get(s.threadId ?? "")?.at ?? ""} ${turns.get(s.threadId ?? "") ?? ""}`;
+      `${s.revision} ${work?.version() ?? 0} ${reviews.get(s.threadId ?? "")?.at ?? ""} ${turns.get(s.threadId ?? "") ?? ""}`;
     const stale = sessions.filter(
       (s) => s.threadId && seen.get(s.id) !== versionOf(s),
     );
@@ -272,19 +290,17 @@ function filesKeeper(db: Database, work: WorkKeeper) {
       .filter((s) => s.threadId)
       .map((s) => s.id + ":" + versionOf(s))
       .join(" ");
-    if (current === waitingFor && shown === projects && !stale.length) return;
-    const chats = evidence(sessions, work);
+    if (current === waitingFor && shown === catalog && !stale.length) return;
+    const chats = evidence(sessions, workKeeper(db));
     const workOf = new Map(chats.map((chat) => [chat.session.id, chat.work]));
     try {
-      write(
-        "waiting",
-        [
+      save.waiting(
+        JSON.stringify([
           ...groupedRequests(chats).flatMap(({ asks }) =>
             asks.map(({ ticket }) => ticket),
           ),
           ...sessions.flatMap((s) => (workOf.has(s.id) ? [] : waitingView(s))),
-        ],
-        save.waiting,
+        ]),
       );
       waitingFor = current;
     } catch (e) {
@@ -308,7 +324,7 @@ function filesKeeper(db: Database, work: WorkKeeper) {
           : {}),
       };
       try {
-        write(thread, view, (text) => save.path(thread, text));
+        save.path(thread, JSON.stringify(view));
         seen.set(s.id, versionOf(s));
       } catch (e) {
         console.error(`${thread}: ${String(e)}`);
@@ -330,16 +346,14 @@ function filesKeeper(db: Database, work: WorkKeeper) {
               },
             ],
       );
-      write(
-        "projects",
-        projectsView([...chats, ...pending], projects),
-        save.projects,
+      save.projects(
+        JSON.stringify(projectsView([...chats, ...pending], projects)),
       );
-      shown = projects;
+      shown = catalog;
     } catch (e) {
       console.error(`Open tasks: ${String(e)}`);
     }
-  };
+  }
 }
 
 async function keepLinks(db: Database, work: WorkKeeper) {

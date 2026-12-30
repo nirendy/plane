@@ -9,7 +9,8 @@ import {
   publishRequest,
 } from "@plane/protocol";
 import { readTurns } from "./adapters/t3/turns";
-import { openStore, sqliteSessions } from "./adapters/sqlite";
+import { dataFolder, openStore, sqliteSessions } from "./adapters/sqlite";
+import { publishSaved } from "./marks";
 import { activity } from "./adapters/t3/activity";
 import type { Database } from "bun:sqlite";
 import {
@@ -41,7 +42,13 @@ export function serve({
   const clients = new Set<ReadableStreamDefaultController<string>>();
   const repository = sqliteSessions(db);
   const app = workspace(
-    repository,
+    {
+      ...repository,
+      write(session, undo) {
+        repository.write(session, undo);
+        if (db.filename === `${dataFolder()}/maps.sqlite`) publishSaved(db);
+      },
+    },
     bridge,
     () => {
       for (const c of clients) c.enqueue("data: refresh\n\n");
