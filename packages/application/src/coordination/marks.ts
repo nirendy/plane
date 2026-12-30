@@ -7,6 +7,7 @@ import {
   type Moment,
 } from "@plane/domain/marks";
 import { reconcileInbox } from "@plane/domain/decisions";
+import { checkMergeReply } from "./view";
 import type { SessionStore } from "../ports";
 
 export type { Mark };
@@ -35,6 +36,11 @@ export function paths(store: SessionStore) {
       const next = s
         ? reconcileInbox(mark(s, m, now), s)
         : first(thread, m, now);
+      if (m.type === "handoff" || m.type === "revise" || m.type === "assess") {
+        const { ticket } = ticketFor(next, m.id);
+        const attention = next.routes?.[m.id]?.attention;
+        if (ticket && attention) checkMergeReply(ticket.request, attention);
+      }
       store.write(next);
       return next;
     },
