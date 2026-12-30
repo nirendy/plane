@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
 import { reconcilePulls } from "@plane/application/work";
 import { connectionsOf } from "@plane/application/connections";
-import { paths, type Mark } from "@plane/application/marks";
+import { paths, ticketFor, type Mark } from "@plane/application/marks";
 import { recoverRequests } from "@plane/application/reader";
 import {
   groupedRequests,
@@ -16,7 +16,13 @@ import { often } from "./adapters/forges";
 import { askToRead } from "./adapters/permit";
 import { describedProjects } from "./adapters/projects";
 import { openStore, sqliteSessions } from "./adapters/sqlite";
-import { endedSince, lastVisit } from "./adapters/t3/runs";
+import { records } from "./adapters/records";
+import {
+  feedbackReport,
+  lastHeard,
+  endedSince,
+  lastVisit,
+} from "./adapters/t3/runs";
 import { eachOf, workKeeper, type WorkKeeper } from "./work";
 
 const day = 86_400_000;
@@ -45,7 +51,8 @@ export function localPath(thread: string) {
     },
     save(m: Mark) {
       const at = new Date().toISOString();
-      const visit = lastVisit({ thread, until: at });
+      const visit =
+        m.type === "steps" ? lastVisit({ thread, until: at }) : null;
       if (m.type === "steps" && visit) {
         const visited = path
           .at(thread)
@@ -58,9 +65,49 @@ export function localPath(thread: string) {
           steps: m.steps.map((step) => ({ ...step, visits: [start] })),
         };
       }
-      return path.save(thread, m, { at, heard: visit?.at ?? null });
+      return path.save(thread, m, {
+        at,
+        heard: lastHeard({
+          thread,
+          until: at,
+          ...("id" in m ? ticketFor(path.at(thread), m.id) : {}),
+        }),
+      });
     },
   };
+}
+
+export async function feedback(thread?: string) {
+  if (thread === "")
+    throw Error("Run this inside a T3 conversation or use --all.");
+  if (!(process.env.PLANE_MAY_READ ?? records().mayRead)?.trim())
+    throw Error("Configure a reading permit before counting feedback.");
+  const db = openStore();
+  try {
+    const paths = sqliteSessions(db)
+      .sessions()
+      .filter((s) => s.threadId && (!thread || s.threadId === thread));
+    const report = feedbackReport();
+    let checked = 0;
+    await eachOf(paths, async ({ threadId, control }) => {
+      if (!threadId || (control && control.mode !== "open")) return;
+      try {
+        await askToRead(threadId);
+      } catch {
+        return;
+      }
+      report.include(threadId);
+      checked++;
+    });
+    if (thread && !checked) throw Error("Cannot read feedback for this path.");
+    return {
+      checked,
+      skipped: paths.length - checked,
+      counts: report.counts(),
+    };
+  } finally {
+    db.close();
+  }
 }
 
 export async function watch() {

@@ -3,7 +3,7 @@ import { Database } from "bun:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { endedSince, lastVisit } from "../src/adapters/t3/runs";
+import { endedSince, lastHeard, lastVisit } from "../src/adapters/t3/runs";
 
 test("A later automatic turn hid the user's message → keep the last one they wrote", () => {
   const dir = mkdtempSync(join(tmpdir(), "plane-runs-"));
@@ -32,14 +32,20 @@ test("A later automatic turn hid the user's message → keep the last one they w
         "demo",
         n,
         "completed",
-        `2026-01-0${n}`,
-        `2026-01-0${n}T01`,
+        `2026-01-${String(n).padStart(2, "0")}`,
+        `2026-01-${String(n).padStart(2, "0")}T01`,
         JSON.stringify({ userMessageId: id }),
       ],
     );
     db.run(
       "INSERT INTO orchestration_v2_projection_messages VALUES(?,?,?,?,?)",
-      [id, "demo", "user", `2026-01-0${n}`, JSON.stringify(message)],
+      [
+        id,
+        "demo",
+        "user",
+        `2026-01-${String(n).padStart(2, "0")}`,
+        JSON.stringify(message),
+      ],
     );
     return lastVisit({ thread: "demo", until: "2026-02" }, path);
   }
@@ -61,6 +67,32 @@ test("A later automatic turn hid the user's message → keep the last one they w
     expect(endedSince("2026-01-05", path)).toEqual([
       { thread: "demo", until: "2026-01-05T01" },
     ]);
+    const ticket = {
+      question: "Day:\nWhich?",
+      request: "Pick a day.",
+      reply: "Friday.",
+      judgment: "essential",
+    };
+    const reply = (kind: string) =>
+      `My reply on the map, about “${ticket.question}”:\n\n> ${ticket.request}\n\nTicket feedback: ${kind}; judgment: essential\nFriday.`;
+    const heard = (request = ticket.request) =>
+      lastHeard(
+        { thread: "demo", until: "2026-02", ticket: { ...ticket, request } },
+        path,
+      );
+    turn({ createdBy: "user", text: reply("disagree") });
+    turn({ createdBy: "user", text: reply("bad-question") });
+    turn({ createdBy: "agent", text: reply("agree") });
+    expect(heard()).toBeNull();
+    turn({ createdBy: "user", text: reply("agree") });
+    expect(heard()).toBe("2026-01-09");
+    expect(heard("Pick a second day.")).toBeNull();
+    turn({ createdBy: "user", text: reply("disagree") });
+    expect(heard()).toBeNull();
+    turn({ createdBy: "user", text: reply("agree") });
+    expect(heard()).toBe("2026-01-11");
+    turn({ createdBy: "user", text: reply("bad-question") });
+    expect(heard()).toBeNull();
   } finally {
     db.close();
     rmSync(dir, { recursive: true });
