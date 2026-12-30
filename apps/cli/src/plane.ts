@@ -20,6 +20,8 @@ const usage = `Keep the path of this conversation while you work. The user and o
 plane shows the path
 plane --session ID ...  Use the session ID from the reminder outside T3
 plane unchanged  Confirm that this turn needs no update. This creates no item.
+plane review  Show the current path, including every outstanding decision and its evidence
+plane reviewed KEY  Record a completed check of that exact path and user turn, not agreement
 plane reminders  Count reminders and responses on this computer
 plane recover  Find unchecked requests in this conversation if it has no list yet
 plane related "what you plan to do"
@@ -42,6 +44,8 @@ Run related before you plan a change or choose an approach. It takes about 20 se
 Open the main question of the conversation first. State the goal again when a request no longer fits it, and show the user the new words. A new question goes under the current one, so add --under root for a separate one.
 Mark a new question, a choice, a detour or something the user must do. Skip routine tool calls.
 Check the latest reply and live result first. Apply Pareto: hand off only actions the user alone must take. Use now only if an important outcome stops or waiting costs something. Use later if work can continue. For a safe default within your authority, assess an agent topic as agent instead. No assessment means not triaged, never urgent by default.
+Before finishing a turn, check whether new evidence changes an outstanding decision. Update its requested action, recommendation, prepared replies, priority, trade-offs and applicable tenets together. Explain missing evidence. Never invent ratings or supporting principles.
+Use review to inspect open decisions. Use revise for a corrected request and assessment together. Do not leave an instruction to merge when the recommendation is to wait. Name the blocker and who can clear it. Check shared and project tenets, not only rules naming this exact action. Update finished work and the current step before confirming the check. Only use reviewed with the key from review after comparing the path with the latest messages and results. An edit, reminder or unchanged is not a review.
 Give the assessment with a new handoff, or assess an existing one without asking again. Changing urgency does not change the owner or grant approval.
 ASSESSMENT_JSON: {"level":"now|later|agent","priority":"high|normal|low","judgment":{"level":"essential|helpful|low","reason":"what only the user knows or controls"},"reply":"exact suggested answer","blocked":"which outcome stops","delay":"cost of waiting","recommendation":"preferred choice","fallback":"without a reply","alternative":"other choice","tradeoffs":[{"axis":"what matters","recommended":"gain or cost","alternative":"gain or cost"}],"tenets":[{"id":"checked ID","stance":"supports|conflicts","reason":"why","source":"where to verify"}],"gap":"what the tenets leave open"}
 Estimate judgment separately from priority and timing. Essential: a personal fact, preference or permission is indispensable. Helpful: the user's input could improve a safe default. Low: existing evidence usually settles it. Leave it out if unknown. A low estimate never grants permission.
@@ -108,6 +112,32 @@ try {
       process.exit();
     }
     const path = localPath(thread, !t3);
+    if (verb === "review") {
+      if (rest.length) throw Error(usage);
+      const { session: current, key, decisions, links } = path.review();
+      console.log(
+        [
+          current.title,
+          ...outline(current),
+          ...checklist(current),
+          ...(current.steps ?? []).map(
+            (step) =>
+              `${step.id} | ${step.state} | ${step.label}: ${step.note}`,
+          ),
+          ...decisions,
+          ...links.map((link) => `Recorded link: ${JSON.stringify(link)}`),
+          `Review key: ${key}`,
+        ].join("\n"),
+      );
+      process.exit();
+    }
+    if (verb === "reviewed") {
+      if (rest.length !== 1) throw Error(usage);
+      path.review(rest[0]);
+      acknowledge(session, t3, "updated");
+      console.log("Path review recorded. No decision was made.");
+      process.exit();
+    }
     if (verb === "recover") {
       if (rest.length) throw Error(usage);
       await path.recover();
