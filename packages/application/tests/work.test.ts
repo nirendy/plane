@@ -265,6 +265,7 @@ test("A minor release and a costly delay both asked for attention → keep the d
     blocked: "Replacing the hose.",
     delay: "Watering can continue by hand.",
     recommendation: "Replace it.",
+    reply: "Merge garden #1.",
     fallback: "Keep the can.",
     alternative: "Repair it.",
     tradeoffs: [
@@ -289,7 +290,11 @@ test("A minor release and a costly delay both asked for attention → keep the d
     ({
       type: "assess",
       id: "hose",
-      attention: { ...attention, level },
+      attention: {
+        ...attention,
+        level,
+        reply: level === "agent" ? undefined : attention.reply,
+      },
     }) as const;
   const later = mark(s, assess("later"), now);
   const legacy = { session: { ...s, id: "b", threadId: "b" }, work: w };

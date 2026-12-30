@@ -52,13 +52,22 @@ export function groupedRequests(chats: Chat[]) {
       ? 0
       : (attention.level === "now" ? 4 : 1) +
         ["low", "normal", "high"].indexOf(attention.priority);
+  const judgment = ({ ticket }: Request) =>
+    ["low", "unknown", "helpful", "essential"].indexOf(
+      ticket.attention?.judgment?.level ?? "unknown",
+    );
   const rows = chats.map((chat) => {
     const list = requests(chat.session, chat.work);
     for (const ask of list) {
       if (ask.pulls.length !== 1) continue;
       const [url] = ask.pulls;
       const previous = primary.get(url);
-      if (!previous || rank(ask) > rank(previous)) primary.set(url, ask);
+      if (
+        !previous ||
+        rank(ask) > rank(previous) ||
+        (rank(ask) === rank(previous) && judgment(ask) > judgment(previous))
+      )
+        primary.set(url, ask);
     }
     return { ...chat, list };
   });
@@ -119,6 +128,27 @@ function waiting(s: Session, t: Topic, work: Work) {
 const merge =
   /^(?:Review the ([\w .-]+) PR\.\s+|Review and )?Merge ((?:[\w.-]+\/)?[\w.-]+) (?:#|pull request )(\d+)(?:\.(?:\s+|$)|\s*$)/i;
 const pull = /^https?:\/\/[^/]+\/([\w.-]+)\/([\w.-]+)\/pulls?\/(\d+)\/?$/i;
+
+export function checkMergeReply(request: string, attention: Attention) {
+  const requested = new Set<string>();
+  let rest = request.trim();
+  for (let m; (m = merge.exec(rest)); rest = rest.slice(m[0].length))
+    requested.add(`${m[2]} #${m[3]}`);
+  if (!requested.size) return;
+  if (!attention.reply)
+    throw Error(
+      'Give a recommended "reply" to the merge request. You can recommend waiting.',
+    );
+  for (const draft of [attention.reply, ...(attention.answers ?? [])]) {
+    const action =
+      /\bmerge\s+((?:[\w.-]+\/)?[\w.-]+)\s+(?:#|pull request\s+)(\d+)\b/gi;
+    for (const [, repo, number] of draft.matchAll(action)) {
+      const id = `${repo} #${number}`;
+      if (!requested.has(id))
+        throw Error(`Check the suggested merge: ${id} is not in this request.`);
+    }
+  }
+}
 
 function outstanding(request: string, links: Work["links"]) {
   const actions = [];

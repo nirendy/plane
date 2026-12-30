@@ -3,7 +3,7 @@ import { parseArgs } from "node:util";
 import { checklist, outline } from "@plane/application/outline";
 import type { Mark } from "@plane/application/marks";
 import { checkStates, type Session } from "@plane/domain/session";
-import { localPath, update, watch } from "@plane/local/marks";
+import { feedback, localPath, update, watch } from "@plane/local/marks";
 import { relatedTo } from "@plane/local/related";
 import { exchange } from "./agent";
 
@@ -16,9 +16,10 @@ plane open "question" [--detour] [--under ID]
 plane close ID "what you chose, over what, and why"
 plane park ID "what would bring it back"
 plane return ID
-plane handoff ID "what the user must do" [ASSESSMENT_JSON]
+plane handoff ID "what the user must do" ASSESSMENT_JSON
 plane assess ID ASSESSMENT_JSON
-plane revise ID "clearer question" "same action with context"
+plane feedback [--all]  Count explicit feedback by month and judgment in this chat or across permitted local paths
+plane revise ID "clearer question" "same action with context" ASSESSMENT_JSON
 plane withdraw ID "evidence that the user no longer needs to act"
 plane delegate ID THREAD "what to bring back"
 plane project "Project / Part"
@@ -31,11 +32,13 @@ Open the main question of the conversation first. State the goal again when a re
 Mark a new question, a choice, a detour or something the user must do. Skip routine tool calls.
 Check the latest reply and live result first. Apply Pareto: hand off only actions the user alone must take. Use now only if an important outcome stops or waiting costs something. Use later if work can continue. For a safe default within your authority, assess an agent topic as agent instead. No assessment means not triaged, never urgent by default.
 Give the assessment with a new handoff, or assess an existing one without asking again. Changing urgency does not change the owner or grant approval.
-ASSESSMENT_JSON: {"level":"now|later|agent","priority":"high|normal|low","blocked":"which outcome stops","delay":"cost of waiting","recommendation":"preferred choice","fallback":"without a reply","alternative":"other choice","tradeoffs":[{"axis":"what matters","recommended":"gain or cost","alternative":"gain or cost"}],"tenets":[{"id":"checked ID","stance":"supports|conflicts","reason":"why","source":"where to verify"}],"gap":"what the tenets leave open"}
+ASSESSMENT_JSON: {"level":"now|later|agent","priority":"high|normal|low","judgment":{"level":"essential|helpful|low","reason":"what only the user knows or controls"},"reply":"exact suggested answer","blocked":"which outcome stops","delay":"cost of waiting","recommendation":"preferred choice","fallback":"without a reply","alternative":"other choice","tradeoffs":[{"axis":"what matters","recommended":"gain or cost","alternative":"gain or cost"}],"tenets":[{"id":"checked ID","stance":"supports|conflicts","reason":"why","source":"where to verify"}],"gap":"what the tenets leave open"}
+Estimate judgment separately from priority and timing. Essential: a personal fact, preference or permission is indispensable. Helpful: the user's input could improve a safe default. Low: existing evidence usually settles it. Leave it out if unknown. A low estimate never grants permission.
+For every user decision, give an exact editable "reply" recommending one action. For merges, recommend a specific merge or waiting. Use the same repository and number as the request. Recheck the draft after any revision. When only the user knows the answer, omit "reply" and give at least two neutral choices in "answers". Agreement covers only those words. Reconsider the suggestion after disagreement. Rework or withdraw a bad question. Neither means consent or the opposite choice.
 Cite accepted tenets on both sides. Omit gap if none. If none apply use an empty list and explain the gap. Never invent a conflict.
 For a diagram, compare at least two distinct benefits. Add "levels":{"recommended":"high","alternative":"low"} to each trade-off row, using low, medium or high for each option. High is always better: name the benefit (save money, not cost). Explain each rating in its cell. If the evidence does not support a comparison, omit levels on every row. Never score the user or infer consent.
 Compare competing principles directly when they matter. Use the benefit as the axis, add "tenet" with the exact cited ID and rate how well each option serves it. On the citation, give "statement" for the verified wording, "reason" for this case and a direct source URL. Do not invent an opposing principle.
-For user decisions, offer exact editable drafts in "answers":["Try one kiosk first.","Keep the current version."]. Give one to four distinct single lines of up to 500 characters each. Include meaningful alternatives when possible. Never turn an estimate into a personal claim, claim completion or broaden permission. Omit answers when only the user knows the facts. A draft is not consent.
+For user decisions, offer exact editable drafts in "answers":["Try one kiosk first.","Keep the current version."]. Give one to four distinct single lines of up to 500 characters each. Include meaningful alternatives when possible. Never turn an estimate into a personal claim, claim completion or broaden permission. Do not preselect a personal fact. A draft is not consent.
 Make references clickable with optional "links":[{"label":"repo #4","url":"https://example.org/repo/pull/4"}]. Match the words in the question or request. Verify the destination; never guess a repository from its name.
 Revise wording without asking again. For a different action, hand off again. Withdraw a mistaken or obsolete ask back to the agent, never an unanswered decision. Withdrawal is not approval. Close only what needs nothing more from anyone.
 Start a handoff with the action. Ask for a merge in a sentence of its own, "Merge REPOSITORY #NUMBER.", so a reader can tell when it is done.
@@ -49,7 +52,19 @@ try {
     await exchange([verb, ...rest]);
   else if (verb === "watch") await watch();
   else if (verb === "update") await update(rest);
-  else if (verb === "--help") console.log(usage);
+  else if (verb === "feedback") {
+    const { values } = parseArgs({
+      args: rest,
+      options: { all: { type: "boolean" } },
+    });
+    console.log(
+      JSON.stringify(
+        await feedback(
+          values.all ? undefined : (process.env.T3CODE_THREAD_ID ?? ""),
+        ),
+      ),
+    );
+  } else if (verb === "--help") console.log(usage);
   else {
     const thread = process.env.T3CODE_THREAD_ID;
     if (!thread) throw Error("Run this inside a T3 conversation.");
@@ -104,7 +119,7 @@ function parse(s: Session | undefined): Mark {
     options: { under: { type: "string" }, detour: { type: "boolean" } },
   });
   if (verb !== "open" && Object.keys(values).length) throw Error(usage);
-  const [first, second, third] = words;
+  const [first, second, third, fourth] = words;
   switch (`${verb} ${words.length}`) {
     case "open 1":
       return {
@@ -134,9 +149,18 @@ function parse(s: Session | undefined): Mark {
         attention: JSON.parse(third) as unknown,
       };
     case "handoff 2":
-      return { type: "handoff", id: first, bring: second };
     case "revise 3":
-      return { type: "revise", id: first, question: second, bring: third };
+      throw Error(
+        'Include ASSESSMENT_JSON with an exact recommended "reply" or at least two neutral "answers" for facts only the user knows. See plane --help.',
+      );
+    case "revise 4":
+      return {
+        type: "revise",
+        id: first,
+        question: second,
+        bring: third,
+        attention: JSON.parse(fourth) as unknown,
+      };
     case "withdraw 2":
       return { type: "withdraw", id: first, reason: second };
     case "delegate 3":
