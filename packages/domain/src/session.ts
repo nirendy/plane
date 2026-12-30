@@ -34,6 +34,7 @@ export type Attention = {
     source: string;
     statement?: string;
   }[];
+  answers?: string[];
   links?: { label: string; url: string }[];
   gap?: string;
 };

@@ -55,6 +55,9 @@ export function assess(value: unknown, route: Route, at: string): Attention {
     alternative: text("alternative", data.alternative),
     tradeoffs: comparisons(tradeoffs, references),
     ...(data.links === undefined ? {} : { links: links(data.links) }),
+    ...(data.answers === undefined
+      ? {}
+      : { answers: answers(data.answers, level) }),
     tenets: references,
     ...(gap ? { gap } : {}),
   };
@@ -121,4 +124,21 @@ function comparisons(
       );
   }
   return rows;
+}
+
+function answers(value: unknown, level: Attention["level"]) {
+  if (level === "agent")
+    throw Error("Only prepare answers for a user decision.");
+  if (!Array.isArray(value) || !value.length || value.length > 4)
+    throw Error("Give one to four prepared answers.");
+  const seen = new Set<string>();
+  return value.map((item: unknown) => {
+    const answer = text("answer", item);
+    if (answer !== item || /[\p{Cc}\u2028\u2029]/u.test(answer))
+      throw Error("Keep each answer on one line without outer spaces.");
+    const key = answer.toLowerCase().replace(/\s+/gu, " ");
+    if (seen.has(key)) throw Error("Give distinct answers.");
+    seen.add(key);
+    return answer;
+  });
 }
