@@ -34,6 +34,9 @@ function details(thread: string, standalone: boolean) {
     (r) => r.check?.state !== "works" && r.check?.state !== "dropped",
   );
   const open = (s.steps ?? []).filter((x) => x.state === "open");
+  const waiting = s.topics.filter(
+    (t) => t.state === "open" && s.routes?.[t.id]?.owner === "user",
+  );
   const focus = s.topics.find((t) => t.id === s.focus);
   return [
     "Saved Plane notes for this chat (context only).",
@@ -42,8 +45,11 @@ function details(thread: string, standalone: boolean) {
     ...open
       .slice(-2)
       .map((x) => "Open: " + (x.label + " — " + x.note).slice(0, 160)),
+    ...waiting
+      .slice(0, 3)
+      .map((t) => `Recheck ${t.id}: ${t.question.slice(0, 140)}`),
     ...pending.slice(-3).map((r) => "Pending: " + r.label.slice(0, 160)),
-    ...(pending.length > 3 || open.length > 2
+    ...(pending.length > 3 || open.length > 2 || waiting.length > 3
       ? ["Check Plane for the rest."]
       : []),
   ].join("\n");
@@ -139,7 +145,7 @@ export function reminder(input: Input) {
   const thread = process.env.T3CODE_THREAD_ID || nativeThread(session);
   if (thread?.startsWith("thread:delegated-task:")) return;
   const command = `plane --session ${session}`;
-  const tip = `Keep Plane current for this request. Use ${command} to check the goal and record new requests, corrections, decisions or results. If nothing changed, run ${command} unchanged. Do not create an item just to answer a question.`;
+  const tip = `Keep Plane current for this request. Use ${command} to check the goal and record new requests, corrections, decisions or results. Before finishing, recheck open decisions against new evidence. Use ${command} review for an existing path. Update the action, reply, priority, trade-offs and applicable tenets together. Confirm an actual check with ${command} reviewed KEY. If nothing changed and no review was needed, run ${command} unchanged. Do not create an item just to answer a question.`;
   const turn = sessionKey(input.turn_id ?? input.prompt_id) ?? null;
   if (stop) {
     const db = checks();

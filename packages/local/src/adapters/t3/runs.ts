@@ -99,6 +99,28 @@ export function lastHeard(
   }
 }
 
+export function userTurns(threads: string[], path = statePath()) {
+  if (!threads.length || !existsSync(path)) return new Map<string, string>();
+  let db: Database | undefined;
+  try {
+    db = new Database(path, { readonly: true });
+    const last = db.query<{ stamp: string }, [string]>(
+      `SELECT json_array(message_id, updated_at) stamp FROM orchestration_v2_projection_messages
+       WHERE thread_id=? AND role='user' ORDER BY created_at DESC, rowid DESC LIMIT 1`,
+    );
+    return new Map(
+      threads.flatMap((thread) => {
+        const row = last.get(thread);
+        return row ? [[thread, row.stamp] as const] : [];
+      }),
+    );
+  } catch {
+    return new Map<string, string>();
+  } finally {
+    db?.close();
+  }
+}
+
 export function lastVisit({ thread, until }: EndedTurn, path = statePath()) {
   const db = new Database(path, { readonly: true });
   try {

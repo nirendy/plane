@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import type { Database } from "bun:sqlite";
-import { reconcilePulls } from "@plane/application/work";
+import { reconcilePulls, type Work } from "@plane/application/work";
 import { connectionsOf } from "@plane/application/connections";
 import { paths, ticketFor, type Mark } from "@plane/application/marks";
 import { recoverRequests } from "@plane/application/reader";
@@ -15,17 +16,40 @@ import { sharedFiles } from "./adapters/files";
 import { often } from "./adapters/forges";
 import { askToRead } from "./adapters/permit";
 import { describedProjects } from "./adapters/projects";
-import { openStore, sqliteSessions } from "./adapters/sqlite";
+import { openStore, sqliteSessions, sqliteMemory } from "./adapters/sqlite";
 import { records } from "./adapters/records";
 import {
   feedbackReport,
   lastHeard,
   endedSince,
   lastVisit,
+  userTurns,
 } from "./adapters/t3/runs";
 import { promptTime } from "./reminders";
 import { eachOf, workKeeper, type WorkKeeper } from "./work";
 
+function evidence(
+  sessions: ReturnType<ReturnType<typeof sqliteSessions>["sessions"]>,
+  work: WorkKeeper,
+) {
+  const raw = sessions.flatMap((session) => {
+    try {
+      const found = work.of(session);
+      return found ? [{ session, work: found }] : [];
+    } catch (e) {
+      console.error(`${session.threadId}: ${String(e)}`);
+      return [];
+    }
+  });
+  return reconcilePulls(raw);
+}
+
+type Review = { at: string; key: string };
+const reviewKey = (id: string, revision: number, turn: string, work?: Work) =>
+  createHash("sha256")
+    .update(JSON.stringify([id, revision, turn, work?.links ?? []]))
+    .digest("hex")
+    .slice(0, 20);
 const day = 86_400_000;
 const quarter = 900_000;
 
@@ -35,6 +59,48 @@ export function localPath(thread: string, standalone = false) {
   const path = paths(store);
   return {
     session: () => path.at(thread),
+    review(expected?: string) {
+      const memory = sqliteMemory(db);
+      return db
+        .transaction(() => {
+          const session = path.at(thread);
+          if (!session)
+            throw Error(
+              "No path to review. Do not create one just to record a check.",
+            );
+          if (session.control && session.control.mode !== "open")
+            throw Error("This path is paused.");
+          const turn = standalone
+            ? promptTime(thread)
+            : userTurns([thread]).get(thread);
+          if (!turn)
+            throw Error(
+              "Cannot verify the latest user turn. No review recorded.",
+            );
+          const work = standalone
+            ? undefined
+            : evidence(store.sessions(), workKeeper(db)).find(
+                (row) => row.session.id === session.id,
+              )?.work;
+          const key = reviewKey(session.id, session.revision, turn, work);
+          if (expected !== undefined) {
+            if (expected !== key)
+              throw Error(
+                "The path or user message changed. Run review again.",
+              );
+            memory.set(`review ${session.id}`, {
+              key,
+              at: new Date().toISOString(),
+            });
+          }
+          const decisions = waitingView(session, work).map(
+            ({ topic, request, attention }) =>
+              JSON.stringify({ topic, request, attention: attention ?? null }),
+          );
+          return { session, key, decisions, links: work?.links ?? [] };
+        })
+        .immediate();
+    },
     async recover() {
       const s = path.at(thread);
       if (!s) throw Error("Open the main question first.");
@@ -174,6 +240,7 @@ async function keepFiles(db: Database, work: WorkKeeper) {
 function filesKeeper(db: Database, work: WorkKeeper) {
   const store = sqliteSessions(db);
   const save = sharedFiles();
+  const memory = sqliteMemory(db);
   const seen = new Map<string, string>();
   const written = new Map<string, string>();
   const write = (
@@ -189,8 +256,15 @@ function filesKeeper(db: Database, work: WorkKeeper) {
   let waitingFor = "";
   return (projects: Project[]) => {
     const sessions = store.sessions();
+    const reviews = new Map(
+      sessions.flatMap((s) => {
+        const review = memory.get<Review>(`review ${s.id}`);
+        return review && s.threadId ? [[s.threadId, review] as const] : [];
+      }),
+    );
+    const turns = userTurns([...reviews.keys()]);
     const versionOf = (s: (typeof sessions)[number]) =>
-      `${s.revision} ${work.version()}`;
+      `${s.revision} ${work.version()} ${reviews.get(s.threadId ?? "")?.at ?? ""} ${turns.get(s.threadId ?? "") ?? ""}`;
     const stale = sessions.filter(
       (s) => s.threadId && seen.get(s.id) !== versionOf(s),
     );
@@ -199,16 +273,7 @@ function filesKeeper(db: Database, work: WorkKeeper) {
       .map((s) => s.id + ":" + versionOf(s))
       .join(" ");
     if (current === waitingFor && shown === projects && !stale.length) return;
-    const raw = sessions.flatMap((session) => {
-      try {
-        const found = work.of(session);
-        return found ? [{ session, work: found }] : [];
-      } catch (e) {
-        console.error(`${session.threadId}: ${String(e)}`);
-        return [];
-      }
-    });
-    const chats = reconcilePulls(raw);
+    const chats = evidence(sessions, work);
     const workOf = new Map(chats.map((chat) => [chat.session.id, chat.work]));
     try {
       write(
@@ -228,7 +293,20 @@ function filesKeeper(db: Database, work: WorkKeeper) {
     const connections = connectionsOf(chats);
     for (const s of stale) {
       const thread = s.threadId ?? "";
-      const view = pathView(s, workOf.get(s.id), connections(thread));
+      const review = reviews.get(thread);
+      const turn = turns.get(thread);
+      const view = {
+        ...pathView(s, workOf.get(s.id), connections(thread)),
+        ...(review
+          ? {
+              reviewedAt: review.at,
+              reviewOutdated: turn
+                ? review.key !==
+                  reviewKey(s.id, s.revision, turn, workOf.get(s.id))
+                : undefined,
+            }
+          : {}),
+      };
       try {
         write(thread, view, (text) => save.path(thread, text));
         seen.set(s.id, versionOf(s));
