@@ -10,6 +10,7 @@ export type Topic = {
   source: string;
   importance: "normal" | "high" | "low";
 };
+export type TradeoffLevel = "low" | "medium" | "high";
 export type Attention = {
   level: "now" | "later" | "agent";
   priority: Topic["importance"];
@@ -21,13 +22,22 @@ export type Attention = {
   recommendation: string;
   fallback: string;
   alternative: string;
-  tradeoffs: { axis: string; recommended: string; alternative: string }[];
+  tradeoffs: {
+    axis: string;
+    tenet?: string;
+    recommended: string;
+    alternative: string;
+    levels?: { recommended: TradeoffLevel; alternative: TradeoffLevel };
+  }[];
   tenets: {
     id: string;
     stance: "supports" | "conflicts";
     reason: string;
     source: string;
+    statement?: string;
   }[];
+  answers?: string[];
+  links?: { label: string; url: string }[];
   gap?: string;
 };
 export type Route = {

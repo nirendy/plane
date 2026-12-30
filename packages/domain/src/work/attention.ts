@@ -1,4 +1,4 @@
-import type { Attention, Route } from "../session";
+import type { Attention, Route, TradeoffLevel } from "../session";
 
 function record(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value))
@@ -42,6 +42,9 @@ export function assess(value: unknown, route: Route, at: string): Attention {
         stance: t.stance,
         reason: text("reason", t.reason),
         source: text("source", t.source),
+        ...(t.statement === undefined
+          ? {}
+          : { statement: text("tenet statement", t.statement) }),
       };
     },
   );
@@ -63,15 +66,92 @@ export function assess(value: unknown, route: Route, at: string): Attention {
     recommendation: text("recommendation", data.recommendation),
     fallback: text("fallback", data.fallback),
     alternative: text("alternative", data.alternative),
-    tradeoffs: tradeoffs.map((item: unknown) => {
-      const t = record(item);
-      return {
-        axis: text("axis", t.axis),
-        recommended: text("recommended", t.recommended),
-        alternative: text("alternative", t.alternative),
-      };
-    }),
+    tradeoffs: comparisons(tradeoffs, references),
+    ...(data.links === undefined ? {} : { links: links(data.links) }),
+    ...(data.answers === undefined
+      ? {}
+      : { answers: answers(data.answers, level) }),
     tenets: references,
     ...(gap ? { gap } : {}),
   };
+}
+
+function rating(value: unknown): TradeoffLevel {
+  if (value === "low" || value === "medium" || value === "high") return value;
+  throw Error("Use low, medium or high for each trade-off rating.");
+}
+
+function links(value: unknown) {
+  if (!Array.isArray(value)) throw Error("Give a list of decision links.");
+  const labels = new Set<string>();
+  return value.map((v: unknown) => {
+    const item = record(v);
+    const label = text("link label", item.label);
+    const url = text("link URL", item.url);
+    if (!/^https?:\/\/[^\s@\\/?#]+(?:[/?#][^\s\\]*)?$/i.test(url))
+      throw Error("Give an HTTP or HTTPS link without credentials.");
+    if (labels.has(label.toLowerCase()))
+      throw Error("Use distinct link labels.");
+    labels.add(label.toLowerCase());
+    return { label, url };
+  });
+}
+
+function comparisons(
+  items: unknown[],
+  references: Attention["tenets"],
+): Attention["tradeoffs"] {
+  const rows = items.map((item) => {
+    const t = record(item);
+    const tenet =
+      t.tenet === undefined ? undefined : text("axis tenet", t.tenet);
+    if (tenet && references.filter((ref) => ref.id === tenet).length !== 1)
+      throw Error("Match each principle axis to exactly one cited tenet ID.");
+    const row = {
+      ...(tenet ? { tenet } : {}),
+      axis: text("axis", t.axis),
+      recommended: text("recommended", t.recommended),
+      alternative: text("alternative", t.alternative),
+    };
+    if (t.levels === undefined) return row;
+    const levels = record(t.levels);
+    return {
+      ...row,
+      levels: {
+        recommended: rating(levels.recommended),
+        alternative: rating(levels.alternative),
+      },
+    };
+  });
+  if (rows.some((row) => "levels" in row)) {
+    const axes = new Set(
+      rows.map((row) => row.axis.toLowerCase().replace(/\s+/g, " ")),
+    );
+    if (
+      rows.length < 2 ||
+      axes.size !== rows.length ||
+      rows.some((row) => !("levels" in row))
+    )
+      throw Error(
+        "For a diagram, rate both options on every row with at least two distinct headings. Otherwise omit levels.",
+      );
+  }
+  return rows;
+}
+
+function answers(value: unknown, level: Attention["level"]) {
+  if (level === "agent")
+    throw Error("Only prepare answers for a user decision.");
+  if (!Array.isArray(value) || !value.length || value.length > 4)
+    throw Error("Give one to four prepared answers.");
+  const seen = new Set<string>();
+  return value.map((item: unknown) => {
+    const answer = text("answer", item);
+    if (answer !== item || /[\p{Cc}\u2028\u2029]/u.test(answer))
+      throw Error("Keep each answer on one line without outer spaces.");
+    const key = answer.toLowerCase().replace(/\s+/gu, " ");
+    if (seen.has(key)) throw Error("Give distinct answers.");
+    seen.add(key);
+    return answer;
+  });
 }

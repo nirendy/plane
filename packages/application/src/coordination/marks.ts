@@ -12,15 +12,15 @@ import type { SessionStore } from "../ports";
 export type { Mark };
 export function ticketFor(s: Session | undefined, id: string) {
   const a = s?.routes?.[id]?.attention;
-  if (!a?.reply) return {};
+  if (s?.routes?.[id]?.owner !== "user") return {};
   const topic = s?.topics.find((t) => t.id === id && t.state === "open");
   if (!topic) return {};
   return {
     ticket: {
       question: topic.question,
       request: topic.next,
-      reply: a.reply,
-      judgment: a.judgment?.level ?? "unknown",
+      reply: a?.reply ?? "",
+      judgment: a?.judgment?.level ?? "unknown",
     },
   };
 }

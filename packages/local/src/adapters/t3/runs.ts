@@ -84,18 +84,24 @@ export function lastHeard(
 ): string | null {
   const db = new Database(path, { readonly: true });
   try {
+    const prefix = ticket
+      ? `My reply on the map, about “${ticket.question}”:\n\n`
+      : "";
     const last = db
-      .query<{ at: string | null }, [string, string, string]>(
-        `SELECT MAX(m.created_at) "at" FROM orchestration_v2_projection_messages m
-      WHERE m.thread_id=? AND m.created_at<=? AND m.role='user'
-        AND json_extract(m.payload_json,'$.createdBy')='user'
-        AND (instr(json_extract(m.payload_json,'$.text'),char(10)||'Ticket feedback: ')=0
-             OR json_extract(m.payload_json,'$.text')=?)
-        AND json_extract(m.payload_json,'$.scheduledTaskId') IS NULL
-        AND ltrim(json_extract(m.payload_json,'$.text')) NOT LIKE '/%'`,
+      .query<{ at: string; body: string }, [string, string, string]>(
+        `SELECT m.created_at AS at, json_extract(m.payload_json,'$.text') AS body
+       FROM orchestration_v2_projection_messages m
+       WHERE m.thread_id=? AND m.created_at<=? AND m.role='user'
+         AND json_extract(m.payload_json,'$.createdBy')='user'
+         AND json_extract(m.payload_json,'$.scheduledTaskId') IS NULL
+         AND ltrim(body) NOT LIKE '/%'
+         AND (body NOT LIKE 'My reply on the map, about %' OR instr(body,?)=1)
+       ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1`,
       )
-      .get(thread, until, agreement(ticket));
-    return last?.at ?? null;
+      .get(thread, until, prefix);
+    if (!last) return null;
+    if (!last.body.includes("\nTicket feedback: ")) return last.at;
+    return last.body === agreement(ticket) ? last.at : null;
   } finally {
     db.close();
   }
