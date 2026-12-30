@@ -6,6 +6,7 @@
     "plane": "./apps/cli/src/plane.ts"
   },
   "scripts": {
+    "build:node": "bun packages/local/src/build-node.ts",
     "start": "bun apps/server/src/server.ts",
     "test": "bun run --filter '@plane/*' test",
     "check": "tsc-rs --noEmit && bun run --filter '@plane/*' check",

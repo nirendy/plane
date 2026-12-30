@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import type { Session } from "@plane/domain/session";
 import type { SessionStore } from "@plane/application/ports";
@@ -7,13 +7,33 @@ import type { SessionStore } from "@plane/application/ports";
 export const dataFolder = () =>
   process.env.PLANE_HOME || `${homedir()}/.local/share/plane`;
 
-export function openStore() {
+export function openStore(name: "maps" | "standalone" | "reminders" = "maps") {
   process.umask(0o077);
   const dir = dataFolder();
   mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const db = new Database(`${dir}/maps.sqlite`);
+  const db = new Database(`${dir}/${name}.sqlite`);
   db.run("PRAGMA busy_timeout=5000");
   return db;
+}
+
+export function savedSession(
+  thread: string,
+  standalone: boolean,
+): Session | undefined {
+  const file = `${dataFolder()}/${standalone ? "standalone" : "maps"}.sqlite`;
+  if (!existsSync(file)) return;
+  const db = new Database(file, { readonly: true });
+  try {
+    const row = db
+      .query<
+        { data: string },
+        [string]
+      >("SELECT data FROM sessions WHERE thread=?")
+      .get(thread);
+    return row ? JSON.parse(row.data) : undefined;
+  } finally {
+    db.close();
+  }
 }
 
 export type Memory = ReturnType<typeof sqliteMemory>;

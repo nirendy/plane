@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/server.ts",
+    "./reminders": "./src/reminders.ts",
     "./marks": "./src/marks.ts",
     "./related": "./src/related.ts"
   },

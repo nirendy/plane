@@ -1,4 +1,12 @@
 #!/usr/bin/env bun
+import { readFileSync } from "node:fs";
+import {
+  nativeThread,
+  acknowledge,
+  reminder,
+  reminderCounts,
+  sessionKey,
+} from "@plane/local/reminders";
 import { parseArgs } from "node:util";
 import { checklist, outline } from "@plane/application/outline";
 import type { Mark } from "@plane/application/marks";
@@ -10,6 +18,9 @@ import { exchange } from "./agent";
 const usage = `Keep the path of this conversation while you work. The user and other agents read it.
 
 plane shows the path
+plane --session ID ...  Use the session ID from the reminder outside T3
+plane unchanged  Confirm that this turn needs no update. This creates no item.
+plane reminders  Count reminders and responses on this computer
 plane recover  Find unchecked requests in this conversation if it has no list yet
 plane related "what you plan to do"
 plane open "question" [--detour] [--under ID]
@@ -46,9 +57,24 @@ Add each thing the user asks you to build or change, in their words. It works on
 The main agent maintains the path. Record the project, requests, corrections, decisions and remaining work as they change. No background reader fills gaps.
 Use a step for a major change of focus. It includes the current topic. Reuse the ID when you return. Check each request against the live result before you finish.`;
 
-const [verb, ...rest] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const explicit = args[0] === "--session";
+const session = sessionKey(
+  explicit
+    ? args[1]
+    : (process.env.PLANE_SESSION_ID ?? process.env.CODEX_THREAD_ID),
+);
+const [verb, ...rest] = args.slice(explicit ? 2 : 0);
 try {
-  if (["read", "publish", "resume", "finish"].includes(verb))
+  if (explicit && !session) throw Error("Invalid session ID.");
+  if (verb === "hook") {
+    try {
+      const result = reminder(JSON.parse(readFileSync(0, "utf8")));
+      if (result) console.log(JSON.stringify(result));
+    } catch {}
+  } else if (verb === "reminders")
+    console.log(JSON.stringify(reminderCounts()));
+  else if (["read", "publish", "resume", "finish"].includes(verb))
     await exchange([verb, ...rest]);
   else if (verb === "watch") await watch();
   else if (verb === "update") await update(rest);
@@ -66,13 +92,22 @@ try {
     );
   } else if (verb === "--help") console.log(usage);
   else {
-    const thread = process.env.T3CODE_THREAD_ID;
-    if (!thread) throw Error("Run this inside a T3 conversation.");
+    const t3 =
+      process.env.T3CODE_THREAD_ID ||
+      (explicit && session ? nativeThread(session) : undefined);
+    const thread = t3 || session;
+    if (!thread) throw Error("Use --session ID outside T3.");
+    if (verb === "unchanged" && !rest.length) {
+      acknowledge(session, t3, "unchanged");
+      process.exit();
+    }
+    if (!t3 && (verb === "recover" || verb === "related"))
+      throw Error("This command needs T3.");
     if (verb === "related") {
       console.log(await relatedLines(thread, rest.join(" ")));
       process.exit();
     }
-    const path = localPath(thread);
+    const path = localPath(thread, !t3);
     if (verb === "recover") {
       if (rest.length) throw Error(usage);
       await path.recover();
@@ -81,6 +116,11 @@ try {
       verb && verb !== "recover"
         ? path.save(parse(path.session()))
         : path.session();
+    if (verb) {
+      try {
+        acknowledge(session, t3, "updated");
+      } catch {}
+    }
     console.log(
       s
         ? [
