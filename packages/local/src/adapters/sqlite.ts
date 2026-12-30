@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import type { Session } from "@plane/domain/session";
-import type { ReadingLog, SessionStore } from "@plane/application/ports";
+import type { SessionStore } from "@plane/application/ports";
 
 export const dataFolder = () =>
   process.env.PLANE_HOME || `${homedir()}/.local/share/plane`;
@@ -14,24 +14,6 @@ export function openStore() {
   const db = new Database(`${dir}/maps.sqlite`);
   db.run("PRAGMA busy_timeout=5000");
   return db;
-}
-
-export function readingLog(db: Database): ReadingLog {
-  db.run(
-    "CREATE TABLE IF NOT EXISTS readings(thread TEXT PRIMARY KEY,until TEXT NOT NULL)",
-  );
-  return {
-    until: (thread) =>
-      db
-        .query<
-          { until: string },
-          [string]
-        >("SELECT until FROM readings WHERE thread=?")
-        .get(thread)?.until ?? "",
-    save: ({ thread, until }) => {
-      db.run("INSERT OR REPLACE INTO readings VALUES(?,?)", [thread, until]);
-    },
-  };
 }
 
 export type Memory = ReturnType<typeof sqliteMemory>;

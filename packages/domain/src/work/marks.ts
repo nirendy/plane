@@ -24,7 +24,7 @@ export type Mark =
   | { type: "goal"; goal: string }
   | { type: "want"; label: string }
   | { type: "check"; number: number; check: Checked }
-  | { type: "steps"; steps: Step[]; whole: boolean };
+  | { type: "steps"; steps: Step[] };
 type Checked = NonNullable<Requirement["check"]>;
 export type Moment = { at: string; heard: string | null };
 export class Refusal extends Error {}
@@ -163,7 +163,7 @@ export function mark(s: Session, m: Mark, now: Moment): Session {
     case "check":
       return check(s, m);
     case "steps":
-      return withSteps(s, m.steps, m.whole);
+      return withSteps(s, m.steps);
   }
 }
 

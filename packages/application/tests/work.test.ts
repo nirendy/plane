@@ -100,29 +100,29 @@ test("Draft and conflicting pulls appeared under requests to merge → keep the 
   }
 });
 
-test("Work done on a side way showed at the main step before it, and steps the user had passed stayed open → follow each visit and close what was passed", () => {
+test("Switching steps marked unfinished work done → assign links by visit and preserve explicit states", () => {
   const steps = [
     step("hose", [1, 5]),
     step("fence", [3], { role: "side", from: "unknown" }),
     step("pump", []),
   ];
-  const s = chat("a", [{ type: "steps", steps, whole: true }]);
+  const s = chat("a", [{ type: "steps", steps }]);
   const shown = (minute: number) =>
     stepsView(s, work("A", minute)).filter((x) => x.links.length)[0].id;
   expect([2, 3, 4, 6].map(shown)).toEqual(["hose", "fence", "fence", "hose"]);
   expect(stepsView(s, work("A", 2))[1].from).toBe("hose");
   const later = mark(
     s,
-    { type: "steps", steps: [step("tap", [7])], whole: false },
+    { type: "steps", steps: [step("tap", [7])] },
     { at: at(9), heard: null },
   );
   expect(
     stepsView(later, work("A", 2)).map((x) => [x.id, x.state, x.now]),
   ).toEqual([
-    ["hose", "done", false],
+    ["hose", "open", false],
     ["fence", "open", false],
     ["tap", "open", true],
-    ["pump", "done", false],
+    ["pump", "open", false],
   ]);
 });
 
@@ -224,8 +224,10 @@ test("Changing topics hid a missing request → show its step until the request 
     { type: "check", number: 1, check: { state: "partly", note: "Only half" } },
     {
       type: "steps",
-      steps: [step("hose", [1], { topics: ["water"] }), step("tap", [2])],
-      whole: true,
+      steps: [
+        step("hose", [1], { state: "done", topics: ["water"] }),
+        step("tap", [2]),
+      ],
     },
   ]);
   const hose = (session: Session) => stepsView(session, work("A", 2))[0];

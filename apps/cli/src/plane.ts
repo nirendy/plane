@@ -21,12 +21,14 @@ plane assess ID ASSESSMENT_JSON
 plane revise ID "clearer question" "same action with context"
 plane withdraw ID "evidence that the user no longer needs to act"
 plane delegate ID THREAD "what to bring back"
+plane project "Project / Part"
+plane step ID main|side|other open|done "short label" "result or remaining work"
 plane goal "what the user wants from this conversation"
 plane want "what the user asked for"
 plane check NUMBER ${checkStates.join("|")} "where the user can see it, what is missing, or why it was dropped"
 Run related before you plan a change or choose an approach. It takes about 20 seconds and lists connected chats, open pull requests, earlier answers, decisions and patterns. Check what you use, and tell the user what changed your plan.
 Open the main question of the conversation first. State the goal again when a request no longer fits it, and show the user the new words. A new question goes under the current one, so add --under root for a separate one.
-Mark a new question, a choice, a detour or something the user must do. Do not mark your own steps.
+Mark a new question, a choice, a detour or something the user must do. Skip routine tool calls.
 Check the latest reply and live result first. Apply Pareto: hand off only actions the user alone must take. Use now only if an important outcome stops or waiting costs something. Use later if work can continue. For a safe default within your authority, assess an agent topic as agent instead. No assessment means not triaged, never urgent by default.
 Give the assessment with a new handoff, or assess an existing one without asking again. Changing urgency does not change the owner or grant approval.
 ASSESSMENT_JSON: {"level":"now|later|agent","priority":"high|normal|low","blocked":"which outcome stops","delay":"cost of waiting","recommendation":"preferred choice","fallback":"without a reply","alternative":"other choice","tradeoffs":[{"axis":"what matters","recommended":"gain or cost","alternative":"gain or cost"}],"tenets":[{"id":"checked ID","stance":"supports|conflicts","reason":"why","source":"where to verify"}],"gap":"what the tenets leave open"}
@@ -38,7 +40,8 @@ Make references clickable with optional "links":[{"label":"repo #4","url":"https
 Revise wording without asking again. For a different action, hand off again. Withdraw a mistaken or obsolete ask back to the agent, never an unanswered decision. Withdrawal is not approval. Close only what needs nothing more from anyone.
 Start a handoff with the action. Ask for a merge in a sentence of its own, "Merge REPOSITORY #NUMBER.", so a reader can tell when it is done.
 Add each thing the user asks you to build or change, in their words. It works only when they can use it today. An answer, a plan or an unmerged change is not enough. A rule for agents works only after you saw them follow it. Drop a request only when the user changed their mind.
-What you mark stays. After your reply, a reader adds topics and requests that you missed. It cannot check a request, so do that yourself.`;
+The main agent maintains the path. Record the project, requests, corrections, decisions and remaining work as they change. No background reader fills gaps.
+Use a step for a major change of focus. It includes the current topic. Reuse the ID when you return. Check each request against the live result before you finish.`;
 
 const [verb, ...rest] = process.argv.slice(2);
 try {
@@ -68,6 +71,11 @@ try {
         ? [
             `Project: ${s.group || "none"}`,
             ...outline(s),
+            ...(s.steps ?? []).map((step) =>
+              [step.id, step.role, step.state, step.label, step.note].join(
+                " | ",
+              ),
+            ),
             ...checklist(s),
           ].join("\n")
         : usage,
@@ -133,6 +141,26 @@ function parse(s: Session | undefined): Mark {
       return { type: "withdraw", id: first, reason: second };
     case "delegate 3":
       return { type: "delegate", id: first, thread: second, bring: third };
+    case "project 1":
+      return { type: "project", name: first };
+    case "step 5": {
+      const [id, role, state, label, note] = words;
+      if (
+        !s ||
+        !/^[a-z0-9-]{1,60}$/.test(id) ||
+        (role !== "main" && role !== "side" && role !== "other") ||
+        (state !== "open" && state !== "done") ||
+        !label.trim() ||
+        !note.trim()
+      )
+        throw Error(usage);
+      const from = s.steps?.find((step) => step.id === id)?.from ?? null;
+      const topics = s.focus === "root" ? [] : [s.focus];
+      return {
+        type: "steps",
+        steps: [{ id, role, state, label, note, from, topics, visits: [] }],
+      };
+    }
     case "goal 1":
       return { type: "goal", goal: first };
     case "want 1":
