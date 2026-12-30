@@ -100,9 +100,9 @@ export function acknowledge(
   try {
     db.run(
       `UPDATE turns SET result=? WHERE id=(
-       SELECT id FROM turns WHERE session=? OR (? IS NULL AND thread=?) ORDER BY id DESC LIMIT 1
+       SELECT id FROM turns WHERE session=? OR thread=? ORDER BY session=? DESC,id DESC LIMIT 1
       ) AND result IS NULL`,
-      [result, session ?? null, session ?? null, thread ?? null],
+      [result, session ?? null, thread ?? null, session ?? null],
     );
   } finally {
     db.close();
@@ -138,14 +138,21 @@ export function reminder(input: Input) {
     return;
   const thread = process.env.T3CODE_THREAD_ID || nativeThread(session);
   if (thread?.startsWith("thread:delegated-task:")) return;
-  const command = process.env.T3CODE_THREAD_ID
-    ? "plane"
-    : `plane --session ${session}`;
+  const command = `plane --session ${session}`;
   const tip = `Keep Plane current for this request. Use ${command} to check the goal and record new requests, corrections, decisions or results. If nothing changed, run ${command} unchanged. Do not create an item just to answer a question.`;
-  const turn = sessionKey(input.turn_id) ?? null;
+  const turn = sessionKey(input.turn_id ?? input.prompt_id) ?? null;
   if (stop) {
     const db = checks();
     try {
+      if (event === "AfterAgent") {
+        db.run(
+          `UPDATE turns SET result='pending' WHERE id=(
+          SELECT id FROM turns WHERE session=? ORDER BY id DESC LIMIT 1
+        ) AND reminded IS NULL AND result IS NULL`,
+          [session],
+        );
+        return;
+      }
       const claim = db
         .query(
           `UPDATE turns SET reminded=? WHERE id=(
@@ -155,7 +162,7 @@ export function reminder(input: Input) {
         .get(Date.now(), session, turn);
       if (!claim) return;
       return {
-        decision: agy ? "continue" : event === "AfterAgent" ? "deny" : "block",
+        decision: agy ? "continue" : "block",
         reason:
           "No Plane update recorded for this turn. " +
           tip +
@@ -167,20 +174,41 @@ export function reminder(input: Input) {
   }
   const context = details(thread ?? session, !thread);
   if (context === null) return;
+  let missed = false;
   if (prompt) {
     const db = checks();
     try {
+      missed =
+        event === "BeforeAgent" &&
+        !!db
+          .query(
+            `SELECT 1 FROM turns WHERE id=(
+        SELECT id FROM turns WHERE session=? ORDER BY id DESC LIMIT 1
+      ) AND result='pending'`,
+          )
+          .get(session);
       db.run(
-        `INSERT INTO turns(session,thread,turn,started) SELECT ?,?,?,?
+        `INSERT INTO turns(session,thread,turn,started,reminded) SELECT ?,?,?,?,?
         WHERE ? IS NULL OR NOT EXISTS(SELECT 1 FROM turns WHERE session=? AND turn=?)`,
-        [session, thread ?? null, turn, Date.now(), turn, session, turn],
+        [
+          session,
+          thread ?? null,
+          turn,
+          Date.now(),
+          missed ? Date.now() : null,
+          turn,
+          session,
+          turn,
+        ],
       );
     } finally {
       db.close();
     }
   }
   const additionalContext = prompt
-    ? tip
+    ? (missed
+        ? "Check the previous request too. Its reply had no Plane update. "
+        : "") + tip
     : [
         context,
         `The main agent maintains this chat in Plane. Use ${command} --help for commands.`,

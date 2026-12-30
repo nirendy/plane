@@ -32,6 +32,16 @@ test("One session silenced another in the same chat → check each turn once and
       reminders: 1,
       updatedAfterReminder: 1,
     });
+    event("c", "BeforeAgent");
+    expect(event("c", "AfterAgent")).toBeUndefined();
+    expect(
+      event("c", "BeforeAgent", "second")?.hookSpecificOutput
+        ?.additionalContext,
+    ).toContain("previous request");
+    expect(event("c", "AfterAgent", "second")).toBeUndefined();
+    expect(
+      event("c", "BeforeAgent", "third")?.hookSpecificOutput?.additionalContext,
+    ).not.toContain("previous request");
   } finally {
     for (const [key, value] of Object.entries(before)) {
       if (value === undefined) delete process.env[key];
