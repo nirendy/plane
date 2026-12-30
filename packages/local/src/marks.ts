@@ -23,13 +23,14 @@ import {
   endedSince,
   lastVisit,
 } from "./adapters/t3/runs";
+import { promptTime } from "./reminders";
 import { eachOf, workKeeper, type WorkKeeper } from "./work";
 
 const day = 86_400_000;
 const quarter = 900_000;
 
-export function localPath(thread: string) {
-  const db = openStore();
+export function localPath(thread: string, standalone = false) {
+  const db = openStore(standalone ? "standalone" : "maps");
   const store = sqliteSessions(db);
   const path = paths(store);
   return {
@@ -52,7 +53,9 @@ export function localPath(thread: string) {
     save(m: Mark) {
       const at = new Date().toISOString();
       const visit =
-        m.type === "steps" ? lastVisit({ thread, until: at }) : null;
+        !standalone && m.type === "steps"
+          ? lastVisit({ thread, until: at })
+          : null;
       if (m.type === "steps" && visit) {
         const visited = path
           .at(thread)
@@ -67,11 +70,13 @@ export function localPath(thread: string) {
       }
       return path.save(thread, m, {
         at,
-        heard: lastHeard({
-          thread,
-          until: at,
-          ...("id" in m ? ticketFor(path.at(thread), m.id) : {}),
-        }),
+        heard: standalone
+          ? promptTime(thread)
+          : lastHeard({
+              thread,
+              until: at,
+              ...("id" in m ? ticketFor(path.at(thread), m.id) : {}),
+            }),
       });
     },
   };
