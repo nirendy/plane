@@ -134,7 +134,7 @@ function answers(value: unknown, level: Attention["level"]) {
   const seen = new Set<string>();
   return value.map((item: unknown) => {
     const answer = text("answer", item);
-    if (answer !== item || /[\r\n\u2028\u2029]/u.test(answer))
+    if (answer !== item || /[\p{Cc}\u2028\u2029]/u.test(answer))
       throw Error("Keep each answer on one line without outer spaces.");
     const key = answer.toLowerCase().replace(/\s+/gu, " ");
     if (seen.has(key)) throw Error("Give distinct answers.");
