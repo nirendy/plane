@@ -2,12 +2,7 @@ import type { Database } from "bun:sqlite";
 import { reconcilePulls } from "@plane/application/work";
 import { connectionsOf } from "@plane/application/connections";
 import { paths, ticketFor, type Mark } from "@plane/application/marks";
-import type { ReadingPermit } from "@plane/application/ports";
-import {
-  pathReader,
-  stepReader,
-  recoverRequests,
-} from "@plane/application/reader";
+import { recoverRequests } from "@plane/application/reader";
 import {
   groupedRequests,
   pathView,
@@ -18,16 +13,15 @@ import { userMessages } from "./adapters/t3/chats";
 import { smallModel } from "./adapters/codex";
 import { sharedFiles } from "./adapters/files";
 import { often } from "./adapters/forges";
-import { records } from "./adapters/records";
 import { askToRead } from "./adapters/permit";
-import { describedProjects, knownProjects } from "./adapters/projects";
-import { openStore, readingLog, sqliteSessions } from "./adapters/sqlite";
+import { describedProjects } from "./adapters/projects";
+import { openStore, sqliteSessions } from "./adapters/sqlite";
+import { records } from "./adapters/records";
 import {
-  endedSince,
-  everythingSaid,
   feedbackReport,
   lastHeard,
-  saidAfter,
+  endedSince,
+  lastVisit,
 } from "./adapters/t3/runs";
 import { eachOf, workKeeper, type WorkKeeper } from "./work";
 
@@ -57,6 +51,20 @@ export function localPath(thread: string) {
     },
     save(m: Mark) {
       const at = new Date().toISOString();
+      const visit =
+        m.type === "steps" ? lastVisit({ thread, until: at }) : null;
+      if (m.type === "steps" && visit) {
+        const visited = path
+          .at(thread)
+          ?.steps?.some(
+            (step) => step.visits.at(-1)?.message === visit.message,
+          );
+        const start = visited ? { ...visit, at } : visit;
+        m = {
+          ...m,
+          steps: m.steps.map((step) => ({ ...step, visits: [start] })),
+        };
+      }
       return path.save(thread, m, {
         at,
         heard: lastHeard({
@@ -106,7 +114,7 @@ export async function watch() {
   const db = openStore();
   const work = workKeeper(db);
   await Promise.all([
-    keepPaths(db, work),
+    keepLinks(db, work),
     keepFiles(db, work),
     keepStates(work),
   ]);
@@ -116,16 +124,14 @@ export async function update(threads: string[]) {
   const db = openStore();
   const store = sqliteSessions(db);
   const work = workKeeper(db);
-  const read = steps(db, () => Promise.resolve());
   const until = new Date().toISOString();
-  const count = { read: 0, kept: 0, failed: 0 };
-  await eachOf(store.sessions(), async ({ threadId: thread, steps: old }) => {
+  const count = { updated: 0, failed: 0 };
+  await eachOf(store.sessions(), async ({ threadId: thread }) => {
     if (!thread || (threads.length && !threads.includes(thread))) return;
     try {
       await askToRead(thread);
       work.collect(thread, until);
-      if (!old) await read({ thread, until });
-      count[old ? "kept" : "read"]++;
+      count.updated++;
     } catch (e) {
       count.failed++;
       console.error(`${thread}: ${String(e)}`);
@@ -135,14 +141,6 @@ export async function update(threads: string[]) {
   filesKeeper(db, work)(await describedProjects());
   console.log(JSON.stringify(count));
 }
-
-const steps = (db: Database, permit: ReadingPermit) =>
-  stepReader({
-    path: paths(sqliteSessions(db)),
-    everything: everythingSaid,
-    ask: smallModel,
-    permit,
-  });
 
 async function keepStates(work: WorkKeeper) {
   for (;;) {
@@ -261,33 +259,19 @@ function filesKeeper(db: Database, work: WorkKeeper) {
   };
 }
 
-async function keepPaths(db: Database, work: WorkKeeper) {
-  const path = paths(sqliteSessions(db));
-  const read = steps(db, askToRead);
-  const follow = pathReader({
-    path,
-    heard: lastHeard,
-    said: saidAfter,
-    ask: smallModel,
-    projects: knownProjects,
-    permit: askToRead,
-    log: readingLog(db),
-    clock: Date.now,
-  });
+async function keepLinks(db: Database, work: WorkKeeper) {
+  const store = sqliteSessions(db);
   const failed = new Map<string, { again: number; wait: number }>();
   for (;;) {
+    const tracked = new Set(store.sessions().map((s) => s.threadId));
     for (const turn of endedSince(new Date(Date.now() - day).toISOString())) {
+      if (!tracked.has(turn.thread) || work.until(turn.thread) === turn.until)
+        continue;
       const last = failed.get(turn.thread);
       if (last && Date.now() < last.again) continue;
       try {
-        for (const problem of await follow(turn))
-          console.error(`${turn.thread}: ${problem}`);
-        const s = path.at(turn.thread);
-        if (s && !s.steps) await read(turn);
-        if (s && work.until(turn.thread) !== turn.until) {
-          await askToRead(turn.thread);
-          work.collect(turn.thread, turn.until);
-        }
+        await askToRead(turn.thread);
+        work.collect(turn.thread, turn.until);
         failed.delete(turn.thread);
       } catch (e) {
         console.error(`${turn.thread}: ${String(e)}`);

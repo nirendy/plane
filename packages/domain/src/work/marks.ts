@@ -17,14 +17,20 @@ export type Mark =
   | { type: "return"; id: string }
   | { type: "handoff"; id: string; bring: string; attention?: unknown }
   | { type: "assess"; id: string; attention: unknown }
-  | { type: "revise"; id: string; question: string; bring: string }
+  | {
+      type: "revise";
+      id: string;
+      question: string;
+      bring: string;
+      attention?: unknown;
+    }
   | { type: "withdraw"; id: string; reason: string }
   | { type: "delegate"; id: string; thread: string; bring: string }
   | { type: "project"; name: string }
   | { type: "goal"; goal: string }
   | { type: "want"; label: string }
   | { type: "check"; number: number; check: Checked }
-  | { type: "steps"; steps: Step[]; whole: boolean };
+  | { type: "steps"; steps: Step[] };
 type Checked = NonNullable<Requirement["check"]>;
 export type Moment = { at: string; heard: string | null };
 export class Refusal extends Error {}
@@ -122,7 +128,13 @@ export function mark(s: Session, m: Mark, now: Moment): Session {
       return save(s, now, {
         topic: { ...topic, question, next },
         text: `[revise] ${question} ${next}`,
-        route: { asked: askedAt(s, topic) },
+        route: {
+          asked: askedAt(s, topic),
+          attention:
+            m.attention === undefined
+              ? undefined
+              : assess(m.attention, route, now.at),
+        },
       });
     }
     case "delegate": {
@@ -163,7 +175,7 @@ export function mark(s: Session, m: Mark, now: Moment): Session {
     case "check":
       return check(s, m);
     case "steps":
-      return withSteps(s, m.steps, m.whole);
+      return withSteps(s, m.steps);
   }
 }
 

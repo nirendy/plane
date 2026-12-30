@@ -3,12 +3,7 @@ import { Database } from "bun:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  endedSince,
-  everythingSaid,
-  lastHeard,
-  saidAfter,
-} from "../src/adapters/t3/runs";
+import { endedSince, lastHeard, lastVisit } from "../src/adapters/t3/runs";
 
 test("A later automatic turn hid the user's message → keep the last one they wrote", () => {
   const dir = mkdtempSync(join(tmpdir(), "plane-runs-"));
@@ -52,17 +47,23 @@ test("A later automatic turn hid the user's message → keep the last one they w
         JSON.stringify(message),
       ],
     );
-    return lastHeard({ thread: "demo", until: "2026-02" }, path);
+    return lastVisit({ thread: "demo", until: "2026-02" }, path);
   }
   try {
-    expect(turn({ createdBy: "user", text: "Which one?" })).toBe("2026-01-01");
+    expect(turn({ createdBy: "user", text: "Which one?" })).toEqual({
+      at: "2026-01-01",
+      message: 1,
+    });
     for (const automatic of [
       { createdBy: "agent", text: "Plane check" },
       { createdBy: "user", text: " /compact" },
       { createdBy: "user", text: "Daily", scheduledTaskId: "t" },
     ])
-      expect(turn(automatic)).toBe("2026-01-01");
-    expect(turn({ createdBy: "user", text: "Next" })).toBe("2026-01-05");
+      expect(turn(automatic)).toEqual({ at: "2026-01-01", message: 1 });
+    expect(turn({ createdBy: "user", text: "Next" })).toEqual({
+      at: "2026-01-05",
+      message: 4,
+    });
     expect(endedSince("2026-01-05", path)).toEqual([
       { thread: "demo", until: "2026-01-05T01" },
     ]);
@@ -92,36 +93,6 @@ test("A later automatic turn hid the user's message → keep the last one they w
     expect(heard()).toBe("2026-01-11");
     turn({ createdBy: "user", text: reply("bad-question") });
     expect(heard()).toBeNull();
-  } finally {
-    db.close();
-    rmSync(dir, { recursive: true });
-  }
-});
-
-test("A long quoted reply hid the user's correction → read the comment before shortening the turn", () => {
-  const dir = mkdtempSync(join(tmpdir(), "plane-reply-"));
-  const path = join(dir, "t3.sqlite");
-  const db = new Database(path);
-  try {
-    db.run(
-      "CREATE TABLE orchestration_v2_projection_messages(message_id,thread_id,run_id,role,created_at,payload_json)",
-    );
-    const quote = (comment: string) =>
-      `[Assistant quote](t3-citation://v1/env/thread/msg?text=Try+${"x".repeat(4000)}&comment=${comment})`;
-    const text = `${quote("").repeat(2)}${quote("Keep+it%3F")} ${quote("Remove+it")}${quote("").repeat(2)} Check both.`;
-    db.run(
-      "INSERT INTO orchestration_v2_projection_messages VALUES('m','demo','r','user','1',?)",
-      [JSON.stringify({ createdBy: "user", text })],
-    );
-    const turn = { thread: "demo", until: "2" };
-    for (const read of [
-      everythingSaid(turn, path),
-      saidAfter(turn, "", path),
-    ]) {
-      expect(read[0].text).toContain("Keep it?");
-      expect(read[0].text).toContain("Remove it");
-      expect(read[0].text).toContain("Check both.");
-    }
   } finally {
     db.close();
     rmSync(dir, { recursive: true });

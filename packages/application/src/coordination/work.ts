@@ -65,8 +65,7 @@ export function stepsView(s: Session, { links, uses }: Work) {
       Number(a.role !== "main") - Number(b.role !== "main"),
   );
   const active = activeStep(s);
-  const now = steps.find((x) => x.state === "open" && !x.visits.length);
-  const last = active("9");
+  const last = active("9") ?? steps.find((x) => x.state === "open")?.id;
   const topics = new Set(steps.flatMap((x) => x.topics));
   const opened = s.topics
     .filter((t) => t.parent && !topics.has(t.id))
@@ -92,7 +91,7 @@ export function stepsView(s: Session, { links, uses }: Work) {
       ...(missing && step.state === "done"
         ? { state: "open" as const, note: missing.check!.note }
         : {}),
-      now: step.state === "open" && step.id === (now?.id ?? last),
+      now: step.state === "open" && step.id === last,
       since: visits[0]?.at ?? s.history.at(-1)?.at ?? "",
       message: visits[0]?.message ?? null,
       topics: hereTopics,

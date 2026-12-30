@@ -50,6 +50,16 @@ export function assess(value: unknown, route: Route, at: string): Attention {
   );
   if (level === "agent" && data.reply !== undefined)
     throw Error("Do not suggest a user reply for an agent action.");
+  const choices =
+    data.answers === undefined ? undefined : answers(data.answers, level);
+  if (
+    level !== "agent" &&
+    data.reply === undefined &&
+    (choices?.length ?? 0) < 2
+  )
+    throw Error(
+      'Give an exact recommended "reply" or at least two neutral "answers" for facts only the user knows. A draft is not consent.',
+    );
   const gap = data.gap === undefined ? undefined : text("gap", data.gap);
   if (!gap && !references.some((t) => t.stance === "supports"))
     throw Error("Cite a supporting tenet or describe the gap.");
@@ -68,9 +78,7 @@ export function assess(value: unknown, route: Route, at: string): Attention {
     alternative: text("alternative", data.alternative),
     tradeoffs: comparisons(tradeoffs, references),
     ...(data.links === undefined ? {} : { links: links(data.links) }),
-    ...(data.answers === undefined
-      ? {}
-      : { answers: answers(data.answers, level) }),
+    ...(choices ? { answers: choices } : {}),
     tenets: references,
     ...(gap ? { gap } : {}),
   };
