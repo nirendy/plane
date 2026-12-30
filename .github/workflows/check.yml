@@ -35,7 +35,7 @@ jobs:
           trust: true
           enforce: true
           fail-on-error: true
-          snapshots: plane-sequence plane-workspaces plane-map plane-tests plane-boundaries plane-actions plane-domain plane-protocol plane-interfaces plane-views github-actions-jobs-check
+          snapshots: plane-sequence plane-anchors plane-workspaces plane-map plane-tests plane-boundaries plane-actions plane-domain plane-protocol plane-interfaces plane-views github-actions-jobs-check
       - env:
           PROJECTIONS: ${{ steps.projections.outputs.cli-path }}
         run: '"$PROJECTIONS" check --trust --no-render'
@@ -46,6 +46,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/sequence"
           "$PROJECTIONS" show -p plane-sequence --trust \
             --html "$RUNNER_TEMP/sequence/plane-sequence.html"
+          "$PROJECTIONS" show -p plane-anchors --trust --html "$RUNNER_TEMP/sequence/plane-anchors.html"
       - name: Render a self-contained Archify page for GitHub's PR sandbox
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         env:
