@@ -1,3 +1,4 @@
+import type { Session } from "@plane/domain/session";
 import {
   mark,
   Refusal,
@@ -9,6 +10,21 @@ import { reconcileInbox } from "@plane/domain/decisions";
 import type { SessionStore } from "../ports";
 
 export type { Mark };
+export function ticketFor(s: Session | undefined, id: string) {
+  const a = s?.routes?.[id]?.attention;
+  if (s?.routes?.[id]?.owner !== "user") return {};
+  const topic = s?.topics.find((t) => t.id === id && t.state === "open");
+  if (!topic) return {};
+  return {
+    ticket: {
+      question: topic.question,
+      request: topic.next,
+      reply: a?.reply ?? "",
+      judgment: a?.judgment?.level ?? "unknown",
+    },
+  };
+}
+
 export function paths(store: SessionStore) {
   const at = (thread: string) =>
     store.sessions().find((s) => s.threadId === thread);

@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
 import { reconcilePulls } from "@plane/application/work";
 import { connectionsOf } from "@plane/application/connections";
-import { paths, type Mark } from "@plane/application/marks";
+import { paths, ticketFor, type Mark } from "@plane/application/marks";
 import type { ReadingPermit } from "@plane/application/ports";
 import {
   pathReader,
@@ -18,12 +18,14 @@ import { userMessages } from "./adapters/t3/chats";
 import { smallModel } from "./adapters/codex";
 import { sharedFiles } from "./adapters/files";
 import { often } from "./adapters/forges";
+import { records } from "./adapters/records";
 import { askToRead } from "./adapters/permit";
 import { describedProjects, knownProjects } from "./adapters/projects";
 import { openStore, readingLog, sqliteSessions } from "./adapters/sqlite";
 import {
   endedSince,
   everythingSaid,
+  feedbackReport,
   lastHeard,
   saidAfter,
 } from "./adapters/t3/runs";
@@ -57,10 +59,47 @@ export function localPath(thread: string) {
       const at = new Date().toISOString();
       return path.save(thread, m, {
         at,
-        heard: lastHeard({ thread, until: at }),
+        heard: lastHeard({
+          thread,
+          until: at,
+          ...("id" in m ? ticketFor(path.at(thread), m.id) : {}),
+        }),
       });
     },
   };
+}
+
+export async function feedback(thread?: string) {
+  if (thread === "")
+    throw Error("Run this inside a T3 conversation or use --all.");
+  if (!(process.env.PLANE_MAY_READ ?? records().mayRead)?.trim())
+    throw Error("Configure a reading permit before counting feedback.");
+  const db = openStore();
+  try {
+    const paths = sqliteSessions(db)
+      .sessions()
+      .filter((s) => s.threadId && (!thread || s.threadId === thread));
+    const report = feedbackReport();
+    let checked = 0;
+    await eachOf(paths, async ({ threadId, control }) => {
+      if (!threadId || (control && control.mode !== "open")) return;
+      try {
+        await askToRead(threadId);
+      } catch {
+        return;
+      }
+      report.include(threadId);
+      checked++;
+    });
+    if (thread && !checked) throw Error("Cannot read feedback for this path.");
+    return {
+      checked,
+      skipped: paths.length - checked,
+      counts: report.counts(),
+    };
+  } finally {
+    db.close();
+  }
 }
 
 export async function watch() {

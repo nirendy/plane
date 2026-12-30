@@ -40,7 +40,16 @@ export type TranscriptReader = (
   turns: { id: string; role: "user" | "assistant"; at: string; text: string }[];
   before: string | null;
 };
-export type EndedTurn = { thread: string; until: string };
+export type EndedTurn = {
+  thread: string;
+  until: string;
+  ticket?: {
+    question: string;
+    request: string;
+    reply: string;
+    judgment: string;
+  };
+};
 export type LastHeard = (turn: EndedTurn) => string | null;
 export interface ReadingLog {
   until(this: void, thread: string): string;

@@ -15,6 +15,8 @@ export type Attention = {
   level: "now" | "later" | "agent";
   priority: Topic["importance"];
   raised?: string;
+  reply?: string;
+  judgment?: { level: "essential" | "helpful" | "low"; reason: string };
   blocked: string;
   delay: string;
   recommendation: string;
