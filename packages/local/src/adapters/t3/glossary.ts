@@ -35,9 +35,17 @@ function commands(input: string) {
   const parts: string[][] = [[]];
   for (const [word] of command.matchAll(token)) {
     if (word === "||" || word === "&&" || word.startsWith("#")) return [];
-    if (/^(?:&&|[;|\n])$/.test(word)) parts.push([]);
+    if (/^[;|\n]$/.test(word)) parts.push([]);
     else parts.at(-1)!.push(unquote(word));
   }
+  if (
+    parts.some(([name]) =>
+      /^(?:exit|return|exec|if|then|else|elif|for|case|while|until|function|trap|eval|break|continue|false)$/.test(
+        name,
+      ),
+    )
+  )
+    return [];
   return parts;
 }
 

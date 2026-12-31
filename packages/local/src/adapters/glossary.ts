@@ -61,7 +61,6 @@ export async function glossaryLibrary({ glossary, hidden }: Records) {
   const base =
     glossary.reasons?.url &&
     URL.parse(glossary.reasons.url.replace(/\/?$/, "/"));
-  let failed = false;
   const cache = new Map<string, Page>();
   async function read(path: string, terms: Term[], seen: Set<string>) {
     if (!files.has(path) || seen.has(path) || seen.size >= 32) return;
@@ -70,9 +69,8 @@ export async function glossaryLibrary({ glossary, hidden }: Records) {
       try {
         cache.set(path, Bun.YAML.parse(await sb("read", path)) as Page);
       } catch {
-        failed = true;
         console.error(`Cannot load glossary: ${path}`);
-        cache.set(path, {});
+        return;
       }
     }
     const page = cache.get(path);
@@ -137,7 +135,7 @@ export async function glossaryLibrary({ glossary, hidden }: Records) {
     }
     return Object.fromEntries(books);
   }
-  return { sb, home, global, files, collect, failed: () => failed };
+  return { sb, home, global, files, collect };
 }
 
 export async function glossaryBooks(config: Records, names: Set<string>) {

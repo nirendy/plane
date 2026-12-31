@@ -129,10 +129,6 @@ export function discovery(db: Database) {
           stamp,
           again: reads.length ? start + 10 * minute : Infinity,
         });
-        if (current.failed()) {
-          library = undefined;
-          return;
-        }
       } catch {
         save.consulted(thread);
         checked.set(thread, { stamp, again: start + lifetime });

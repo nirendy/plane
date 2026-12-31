@@ -53,7 +53,10 @@ export function consulted(
   session?: Session,
 ) {
   const visits = session ? glossaryOf(session).visits.map((v) => v.since) : [];
-  const starts = visits.length ? visits : turns;
+  const starts = [
+    ...turns.filter((at) => !visits.length || at < visits[0]),
+    ...visits,
+  ];
   const byTime = starts.map((since) => ({ since, books: new Set<string>() }));
   for (const { at, book } of reads) {
     const visit = byTime.findLast((v) => v.since <= at);
