@@ -20,6 +20,7 @@ import {
 const hour = 3_600_000;
 const second = 1_000;
 const tellingTime = 4 * hour;
+type Located = Work["links"][number] & { attachedAt?: string };
 type Issue = Found["issues"][number];
 type Checked = { state: Link["state"]; again: number };
 export type WorkKeeper = ReturnType<typeof workKeeper>;
@@ -55,12 +56,24 @@ export function workKeeper(db: Database) {
       const own = projectOf(s);
       const project = (name: string) =>
         (known.shared.includes(name) && own) || known.projects[name] || name;
+      const links: Located[] = [
+        ...pulls(thread, work),
+        ...work.issues.map(issue),
+      ];
       return {
         title: work.title,
-        links: [...pulls(thread, work), ...work.issues.map(issue)]
-          .map((link) => ({ ...link, project: project(link.project) }))
+        repositories: links.map(({ project, at, attachedAt }) => ({
+          project,
+          at: attachedAt ?? at,
+        })),
+        links: links
+          .map(({ attachedAt: _attachedAt, ...link }) => ({
+            ...link,
+            project: project(link.project),
+          }))
           .sort((a, b) => a.at.localeCompare(b.at)),
         uses: work.uses.map(use),
+        chats: work.chats ?? [],
       };
     },
     async refresh() {
@@ -76,7 +89,9 @@ export function workKeeper(db: Database) {
               title: now.title,
               pulls: [
                 ...now.pulls,
-                ...old.found.pulls.filter((pull) => !pull.linked),
+                ...old.found.pulls.filter(
+                  (pull) => !pull.linked && !pull.attached,
+                ),
               ],
             },
           });
@@ -140,7 +155,7 @@ export function workKeeper(db: Database) {
     return by;
   }
 
-  function pulls(thread: string, work: Found): Work["links"] {
+  function pulls(thread: string, work: Found): Located[] {
     return [...Map.groupBy(work.pulls, pullKey)].flatMap(([key, all]) => {
       const seen = all.toSorted((a, b) => a.at.localeCompare(b.at));
       const told = seen.find((x) => !x.printed);
@@ -156,7 +171,8 @@ export function workKeeper(db: Database) {
             ? known.opened >= work.began &&
               Date.parse(told.at) - Date.parse(known.opened) < tellingTime
             : snapshot);
-      if (!here) return [];
+      const attached = seen.find((x) => x.attached);
+      if (!here && !attached) return [];
       const name = repository.split("/")[1];
       return [
         {
@@ -164,9 +180,14 @@ export function workKeeper(db: Database) {
           project: name,
           label: `${name} #${number}`,
           title: known?.title ?? snapshot?.title ?? "",
-          state: known?.state ?? snapshot?.state ?? "unknown",
+          state:
+            snapshot?.state === "merged"
+              ? "merged"
+              : (known?.state ?? snapshot?.state ?? "unknown"),
+          ready: snapshot?.ready,
           url,
           at: known?.opened ?? pull.at,
+          attachedAt: attached?.at,
         },
       ];
     });

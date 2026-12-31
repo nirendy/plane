@@ -4,7 +4,9 @@
   "type": "module",
   "exports": {
     ".": "./src/server.ts",
-    "./marks": "./src/marks.ts"
+    "./reminders": "./src/reminders.ts",
+    "./marks": "./src/marks.ts",
+    "./related": "./src/related.ts"
   },
   "dependencies": {
     "@plane/application": "workspace:*",

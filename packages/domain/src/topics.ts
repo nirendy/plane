@@ -129,6 +129,31 @@ function log(
   return [...s.history, { at, who, topic, text }];
 }
 
+const projectMark = "[project] ";
+export function priorGroups(s: Session) {
+  if (s.priorGroups) return s.priorGroups;
+  const records = s.history.filter(
+    (h) => h.who === "agent" && h.text.startsWith(projectMark),
+  );
+  return records.slice(1).flatMap(({ at, text }, i) => {
+    const previous = records[i].text;
+    return previous === text
+      ? []
+      : [{ until: at, group: previous.slice(projectMark.length) }];
+  });
+}
+
+export function reassign(s: Session, group: string, at: string) {
+  const before = priorGroups(s);
+  return {
+    group,
+    priorGroups:
+      group === s.group || (!s.group && !before.length)
+        ? before
+        : [...before, { until: at, group: s.group }],
+  };
+}
+
 export function applyUser(
   event: { at: string; id: string },
   s: Session,
@@ -153,7 +178,7 @@ export function applyUser(
       return { ...next, involvement: a.value };
     case "group":
       check(typeof a.group === "string", "Invalid group");
-      return { ...next, group: a.group.trim() };
+      return { ...next, ...reassign(s, a.group.trim(), event.at) };
     case "focus":
       return { ...next, focus: find(s, a.id).id };
     case "ask": {
@@ -197,6 +222,9 @@ export function applyUser(
       return {
         ...next,
         topics,
+        routes: s.routes?.[a.id]?.attention
+          ? { ...s.routes, [a.id]: { ...s.routes[a.id], attention: undefined } }
+          : s.routes,
         history: log(
           event.at,
           s,
@@ -211,6 +239,14 @@ export function applyUser(
   }
 }
 
+export function userEdits(s: Session) {
+  return new Set(
+    s.history
+      .filter((h) => h.who === "user" && h.text.startsWith(editMarker))
+      .map((h) => h.topic),
+  );
+}
+
 export function applyAgent(
   at: string,
   s: Session,
@@ -220,11 +256,7 @@ export function applyAgent(
   find(s, target);
   const answer = required(result.answer, "answer");
   check(Array.isArray(result.topics), "Invalid topics");
-  const locked = new Set(
-    s.history
-      .filter((h) => h.who === "user" && h.text.startsWith(editMarker))
-      .map((h) => h.topic),
-  );
+  const locked = userEdits(s);
   const merged = new Map(s.topics.map((t) => [t.id, t]));
   const seen = new Set<string>();
   for (const t of result.topics) {
@@ -236,7 +268,10 @@ export function applyAgent(
     if (old) {
       if (s.routes && Object.hasOwn(s.routes, old.id))
         check(
-          old.state === t.state && old.parent === t.parent,
+          old.state === t.state &&
+            old.parent === t.parent &&
+            (!s.routes[old.id].attention ||
+              (old.question === t.question && old.next === t.next)),
           "Cannot silently move or close a routed topic",
         );
       check(old.stance === "proposed", "Cannot change a human decision");

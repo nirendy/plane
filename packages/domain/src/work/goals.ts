@@ -159,6 +159,7 @@ export function withFlow(s: Session, a: FlowAction, at: string): Session {
   }
   const r = {
     ...inherited(s, t),
+    attention: undefined,
     revisit: a.type === "later" ? text(a.revisit) : "",
   };
   const state =

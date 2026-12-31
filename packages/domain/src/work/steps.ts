@@ -1,17 +1,13 @@
 import type { Session, Step } from "../session";
 
-export function withSteps(s: Session, found: Step[], whole: boolean): Session {
-  const steps = found.reduce(placed, whole ? [] : (s.steps ?? []));
+export function withSteps(s: Session, found: Step[]): Session {
+  const steps = found.reduce(placed, s.steps ?? []);
   const topics = new Set(s.topics.map((t) => t.id));
-  const main = steps.filter((step) => step.role === "main");
-  const reached = main.toSorted((a, b) => last(a) - last(b)).at(-1);
-  const passed = main.filter((x) => x !== main.at(-1) && x !== reached);
   return {
     ...s,
     revision: s.revision + 1,
     steps: steps.map((step) => ({
       ...step,
-      state: passed.includes(step) ? "done" : step.state,
       topics: step.topics.filter((id) => topics.has(id)),
     })),
   };
@@ -40,8 +36,7 @@ function startOf(steps: Step[], step: Step) {
   return (named ?? main.at(-1))?.id ?? null;
 }
 
-const last = (step: Step) => step.visits.at(-1)?.message ?? 0;
 const inOrder = (visits: Step["visits"]) =>
-  [...new Map(visits.map((v) => [v.message, v])).values()].sort(
-    (a, b) => a.message - b.message,
+  [...new Map(visits.map((v) => [v.at, v])).values()].sort((a, b) =>
+    a.at.localeCompare(b.at),
   );

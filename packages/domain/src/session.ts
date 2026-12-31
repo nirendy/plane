@@ -10,7 +10,38 @@ export type Topic = {
   source: string;
   importance: "normal" | "high" | "low";
 };
+export type TradeoffLevel = "low" | "medium" | "high";
+export type Attention = {
+  level: "now" | "later" | "agent";
+  priority: Topic["importance"];
+  raised?: string;
+  reply?: string;
+  judgment?: { level: "essential" | "helpful" | "low"; reason: string };
+  blocked: string;
+  delay: string;
+  recommendation: string;
+  fallback: string;
+  alternative: string;
+  tradeoffs: {
+    axis: string;
+    tenet?: string;
+    recommended: string;
+    alternative: string;
+    levels?: { recommended: TradeoffLevel; alternative: TradeoffLevel };
+  }[];
+  tenets: {
+    id: string;
+    stance: "supports" | "conflicts";
+    reason: string;
+    source: string;
+    statement?: string;
+  }[];
+  answers?: string[];
+  links?: { label: string; url: string }[];
+  gap?: string;
+};
 export type Route = {
+  attention?: Attention;
   scope: "in" | "unclear" | "outside";
   owner: "user" | "agent" | "none";
   revisit: string;
@@ -114,6 +145,7 @@ export type Session = {
   id: string;
   title: string;
   group: string;
+  priorGroups?: { until: string; group: string }[];
   threadId: string | null;
   revision: number;
   focus: string;

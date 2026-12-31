@@ -1,9 +1,6 @@
 import type { Project } from "@plane/application/tasks";
 import { command, inTemporaryFolder } from "./command";
 
-export const knownProjects = async () =>
-  (await listed()).filter((line) => part.test(line));
-
 export async function describedProjects(): Promise<Project[]> {
   const lines = await listed();
   const parts = lines.flatMap((line) => {

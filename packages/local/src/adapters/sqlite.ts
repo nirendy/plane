@@ -1,37 +1,39 @@
 import { Database } from "bun:sqlite";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import type { Session } from "@plane/domain/session";
-import type { ReadingLog, SessionStore } from "@plane/application/ports";
+import type { SessionStore } from "@plane/application/ports";
 
 export const dataFolder = () =>
   process.env.PLANE_HOME || `${homedir()}/.local/share/plane`;
 
-export function openStore() {
+export function openStore(name: "maps" | "standalone" | "reminders" = "maps") {
   process.umask(0o077);
   const dir = dataFolder();
   mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const db = new Database(`${dir}/maps.sqlite`);
+  const db = new Database(`${dir}/${name}.sqlite`);
   db.run("PRAGMA busy_timeout=5000");
   return db;
 }
 
-export function readingLog(db: Database): ReadingLog {
-  db.run(
-    "CREATE TABLE IF NOT EXISTS readings(thread TEXT PRIMARY KEY,until TEXT NOT NULL)",
-  );
-  return {
-    until: (thread) =>
-      db
-        .query<
-          { until: string },
-          [string]
-        >("SELECT until FROM readings WHERE thread=?")
-        .get(thread)?.until ?? "",
-    save: ({ thread, until }) => {
-      db.run("INSERT OR REPLACE INTO readings VALUES(?,?)", [thread, until]);
-    },
-  };
+export function savedSession(
+  thread: string,
+  standalone: boolean,
+): Session | undefined {
+  const file = `${dataFolder()}/${standalone ? "standalone" : "maps"}.sqlite`;
+  if (!existsSync(file)) return;
+  const db = new Database(file, { readonly: true });
+  try {
+    const row = db
+      .query<
+        { data: string },
+        [string]
+      >("SELECT data FROM sessions WHERE thread=?")
+      .get(thread);
+    return row ? JSON.parse(row.data) : undefined;
+  } finally {
+    db.close();
+  }
 }
 
 export type Memory = ReturnType<typeof sqliteMemory>;
@@ -123,7 +125,7 @@ export function sqliteSessions(db: Database): SessionStore {
   return {
     sessions,
     latest,
-    write,
+    write: write.immediate,
     undo(id) {
       const row = db
         .query("SELECT undo FROM sessions WHERE id=?")

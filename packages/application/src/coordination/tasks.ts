@@ -1,5 +1,5 @@
-import type { Session } from "@plane/domain/session";
-import { waitingView } from "./view";
+import type { Attention, Session } from "@plane/domain/session";
+import { groupedRequests } from "./view";
 import {
   activeStep,
   projectOf,
@@ -15,6 +15,8 @@ type Task = {
   label: string;
   url: string | null;
   needsYou: boolean;
+  attention?: Attention;
+  topic?: string;
   since: string;
   threads: { id: string; title: string }[];
   step: string | null;
@@ -43,11 +45,16 @@ const nowhere = "No project";
 
 export function projectsView(chats: Known[], described: Project[] = []) {
   const tasks = new Map<string, Owned>();
-  for (const { key, project, task } of chats.flatMap(openTasks)) {
+  const merges = new Set<string>();
+  for (const { key, project, task } of groupedRequests(chats).flatMap((chat) =>
+    openTasks(chat, merges),
+  )) {
     const same = tasks.get(key);
     if (same) same.task.threads.push(...task.threads);
     else tasks.set(key, { key, project, task });
   }
+  for (const { key, task } of tasks.values())
+    if (task.kind === "pr") task.needsYou &&= merges.has(key);
   const owned = Map.groupBy(tasks.values(), (t) => t.project);
   const members = Map.groupBy(
     chats.flatMap((chat) => memberships(chat, owned)),
@@ -102,7 +109,10 @@ function memberships({ session: s, work }: Known, busy: Map<string, unknown>) {
 
 const partOf = (s: Session) => s.group.split(" / ")[1] ?? null;
 
-function openTasks({ session: s, work }: Known) {
+function openTasks(
+  { session: s, work, asks }: ReturnType<typeof groupedRequests>[number],
+  merges: Set<string>,
+) {
   const threads = [{ id: s.threadId ?? "", title: work.title }];
   const active = activeStep(s);
   const projectAt = (step: string | null) =>
@@ -111,7 +121,7 @@ function openTasks({ session: s, work }: Known) {
   const links = work.links
     .filter((l) => l.state === "open" || l.state === "unknown")
     .map(
-      ({ at: since, project, kind, title, label, url }): Owned => ({
+      ({ at: since, project, kind, title, label, url, ready }): Owned => ({
         key: url ?? `${project}: ${title}`,
         project,
         task: {
@@ -119,7 +129,7 @@ function openTasks({ session: s, work }: Known) {
           title,
           label,
           url,
-          needsYou: kind === "pr",
+          needsYou: kind === "pr" && ready === true,
           since,
           threads: [...threads],
           step: active(since),
@@ -128,7 +138,10 @@ function openTasks({ session: s, work }: Known) {
     );
   const own = (
     key: string,
-    task: Pick<Task, "kind" | "title" | "label" | "since" | "step">,
+    task: Pick<
+      Task,
+      "kind" | "title" | "label" | "since" | "step" | "attention" | "topic"
+    >,
   ): Owned => ({
     key: `${s.id} ${key}`,
     project: projectAt(task.step),
@@ -136,19 +149,23 @@ function openTasks({ session: s, work }: Known) {
   });
   return [
     ...links,
-    ...waitingView([s])
-      .filter((q) => !onlyMerges(q.request))
-      .map((q) =>
-        own(q.topic, {
-          kind: "question",
-          title: q.question,
-          label: "",
-          since: q.asked,
-          step:
-            s.steps?.find((x) => x.topics.includes(q.topic))?.id ??
-            active(q.asked),
-        }),
-      ),
+    ...asks.flatMap(({ ticket: q, pulls }) => {
+      if (pulls.length && !q.attention) {
+        for (const url of pulls) merges.add(url);
+        return [];
+      }
+      return own(q.topic, {
+        kind: "question",
+        title: q.question,
+        topic: q.topic,
+        ...(q.attention ? { attention: q.attention } : {}),
+        label: "",
+        since: q.asked,
+        step:
+          s.steps?.find((x) => x.topics.includes(q.topic))?.id ??
+          active(q.asked),
+      });
+    }),
     ...stepsView(s, work)
       .filter((step) => step.state === "open")
       .map(({ id, note, label, since }) =>
@@ -167,6 +184,3 @@ const mostly = (links: Link[]) =>
   [...Map.groupBy(links, (l) => l.project).values()].toSorted(
     (a, b) => b.length - a.length,
   )[0]?.[0].project;
-
-const onlyMerges = (request: string) =>
-  /^(?:Merge [^.#]+#\d+\.\s*)+$/.test(request);
