@@ -28,6 +28,7 @@ function unique(matches: Iterable<string>) {
 export function reasoning(
   owners: Map<string, string>,
   chapters: Map<string, Chapter>,
+  numbers: Map<string, string>,
 ) {
   const entries = [...chapters].flatMap(([file, page]) =>
     page.statements.map((statement) => ({ file, ...statement })),
@@ -86,15 +87,18 @@ export function reasoning(
       for (const entry of inFile.get(target) ?? []) {
         const { title, kind } = entry.record;
         const key = keys.get(entry)!;
-        const number = /^([0-9]+)-/.exec(entry.id)?.[1];
+        const number = numbers.get(entry.record.source);
         if (kind === "Decision") {
-          if (target !== file || scope === "$shared" || !number) continue;
-          alias(`Decision ${number}`, key);
-          alias(`ADR ${number}`, key);
+          if (target !== file || scope === "$shared") continue;
+          if (number && entry.id.startsWith(number + "-")) {
+            alias(`Decision ${number}`, key);
+            alias(`ADR ${number}`, key);
+          }
         } else {
           alias(prefix + entry.id, key);
         }
-        if (title.includes(" ")) alias(title, key);
+        if (title.includes(" ") && !/^(Decision|ADR) \d+$/i.test(title))
+          alias(title, key);
       }
       for (const [aliasName, next] of page.imports) {
         if (next === owners.get("$shared") && scope !== "$shared") continue;

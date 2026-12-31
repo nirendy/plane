@@ -103,15 +103,26 @@ export async function reasonBooks(
       "--json",
     ),
   );
-  const files = new Set(listed.entries.map((e) => e.path).filter(safe));
+  const files = new Set(listed.entries.map((e) => e.path));
+  const numbers = new Map<string, string>();
+  const grouped = Map.groupBy([...files], (path) => {
+    const number = /\/(\d+)-[^/]+\.md$/.exec(path)?.[1];
+    return number && !path.endsWith(".spec.md")
+      ? `${path.split("/decisions/")[0]}/${number}`
+      : undefined;
+  });
+  for (const [key, paths] of grouped)
+    if (key && paths.length === 1) numbers.set(paths[0], posix.basename(key));
   const todo = [
     shared,
-    ...[...files].filter(
-      (path) =>
-        chapters.has(path) ||
-        (/\/\d+-[\w-]+\.md$/.test(path) &&
-          chapters.has(path.split("/decisions/")[0] + "/tenets.yaml")),
-    ),
+    ...[...files]
+      .filter(safe)
+      .filter(
+        (path) =>
+          chapters.has(path) ||
+          (/\/\d+-[\w-]+\.md$/.test(path) &&
+            chapters.has(path.split("/decisions/")[0] + "/tenets.yaml")),
+      ),
   ];
   const seen = new Set<string>();
   function parse({ path, content }: File) {
@@ -126,7 +137,7 @@ export async function reasonBooks(
       if (
         value &&
         visible(hidden, [id, value.record]) &&
-        !secret.test(JSON.stringify(value.record))
+        !secret.test(JSON.stringify([id, value.record]))
       )
         page.statements.push(value);
     };
@@ -148,6 +159,7 @@ export async function reasonBooks(
       if (
         typeof ref !== "string" ||
         !/^[-\w]+$/.test(alias) ||
+        secret.test(alias) ||
         !visible(hidden, alias)
       )
         continue;
@@ -203,10 +215,11 @@ export async function reasonBooks(
       }
     }
   }
-  const result = reasoning(owners, chapters);
+  const result = reasoning(owners, chapters, numbers);
   for (const book of Object.values(result.books)) {
     for (const name of Object.keys(book))
       if (!visible(hidden, name)) delete book[name];
   }
-  return result;
+  if (!secret.test(JSON.stringify(result)) && visible(hidden, result))
+    return result;
 }
