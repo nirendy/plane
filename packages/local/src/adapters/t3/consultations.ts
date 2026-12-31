@@ -23,9 +23,11 @@ export function consultations(path = statePath()) {
             AND q.created_at<=chat.created_at) AS questionAt,
         CASE WHEN latest.completed_at IS NULL THEN 'waiting'
           WHEN latest.status='completed' AND EXISTS (
-            SELECT 1 FROM orchestration_v2_projection_messages m
-            WHERE m.thread_id=chat.thread_id AND m.run_id=latest.run_id
-              AND m.role='assistant' AND m.streaming=0
+            SELECT 1 FROM orchestration_v2_projection_turn_items m
+            WHERE m.run_id=latest.run_id AND m.type='assistant_message'
+              AND m.status='completed'
+              AND coalesce(json_extract(m.payload_json,'$.phase'),'final_answer')='final_answer'
+              AND json_extract(m.payload_json,'$.delivery') IS NOT 'async'
               AND length(trim(json_extract(m.payload_json,'$.text')))>0
           ) THEN 'answered' ELSE 'unanswered' END AS state
       FROM orchestration_v2_projection_threads chat
