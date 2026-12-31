@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import type { ChatLink } from "@plane/application/connections";
 import type { Link, Use } from "@plane/application/work";
-import type { Records, Rule } from "../records";
+import { visible, type Records, type Rule } from "../records";
 import { statePath } from "./activity";
 import { chatLinks } from "./chats";
 
@@ -236,10 +236,7 @@ function skillTool(at: string, tool: string, input: string) {
 }
 
 const without = <T>(hidden: string[], items: T[]) =>
-  items.filter((item) => {
-    const text = JSON.stringify(item).toLowerCase();
-    return !hidden.some((name) => text.includes(name.toLowerCase()));
-  });
+  items.filter((item) => visible(hidden, item));
 
 export function linked(thread: string, hidden: string[], path = statePath()) {
   const db = new Database(path, { readonly: true });

@@ -46,3 +46,8 @@ export function records(): Records {
     ...known,
   };
 }
+
+export function visible(hidden: string[], value: unknown) {
+  const text = JSON.stringify(value).toLowerCase();
+  return !hidden.some((name) => text.includes(name.toLowerCase()));
+}

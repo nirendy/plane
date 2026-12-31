@@ -1,7 +1,7 @@
 import type { Session } from "@plane/domain/session";
+import { priorGroups } from "@plane/domain/topics";
 import { activeStep, type Work } from "./work";
 
-const projectMark = "[project] ";
 const names = (group: string) =>
   group
     .split(" / ")
@@ -10,25 +10,21 @@ const names = (group: string) =>
     .filter(Boolean);
 
 export function glossaryOf(s: Session, work?: Work) {
-  const assignments = s.history.filter(
-    (entry) => entry.who === "agent" && entry.text.startsWith(projectMark),
-  );
-  const assigned = (at: string) =>
-    assignments.findLast((entry) => entry.at <= at) ?? assignments[0];
+  const groups = priorGroups(s);
+  const changes = new Set(groups.map((row) => row.until));
   const group = (at: string) =>
-    names(assigned(at)?.text.slice(projectMark.length) ?? s.group);
+    names(groups.find((row) => at < row.until)?.group ?? s.group);
   const step = activeStep(s);
   const starts = new Set(
     (s.steps ?? []).flatMap((item) => item.visits.map((v) => v.at)),
   );
-  for (const change of assignments.slice(1)) starts.add(change.at);
+  for (const at of changes) starts.add(at);
   const timeline = [...starts].sort();
   const previous = new Map<string, string[]>();
   const links = work?.repositories ?? work?.links ?? [];
   const scopes = (at: string, end?: string) => {
     const current = at ? step(at) : null;
-    if (assignments.slice(1).some((change) => change.at === at))
-      previous.clear();
+    if (changes.has(at)) previous.clear();
     const here = links.filter(
       (link) => link.at >= at && (!end || link.at < end),
     );

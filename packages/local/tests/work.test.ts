@@ -107,7 +107,7 @@ test("A draft counted as ready and a link without a snapshot disappeared → dis
       number: i + 1,
       url: `https://example.org/me/garden/pull/${i + 1}`,
       source: "agent",
-      linkedAt: "2026-01-01",
+      linkedAt: i === 4 ? "2026-02-01" : "2026-01-01",
       snapshot,
     }));
     db.run(
@@ -123,7 +123,11 @@ test("A draft counted as ready and a link without a snapshot disappeared → dis
       again: 0,
       items: { 5: { kind: "pr", state: "open", opened: "2026-01-01" } },
     });
-    const links = workKeeper(db).of({ threadId: "demo", group: "" })!.links;
+    const { links, repositories } = workKeeper(db).of({
+      threadId: "demo",
+      group: "",
+    })!;
+    expect(repositories?.[4].at).toBe("2026-02-01");
     expect(links.map((l) => [l.state, l.ready])).toEqual([
       ["unknown", undefined],
       ["open", false],

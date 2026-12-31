@@ -18,7 +18,7 @@ import { often } from "./adapters/forges";
 import { askToRead } from "./adapters/permit";
 import { describedProjects } from "./adapters/projects";
 import { openStore, sqliteMemory, sqliteSessions } from "./adapters/sqlite";
-import { records } from "./adapters/records";
+import { records, visible } from "./adapters/records";
 import {
   feedbackReport,
   lastHeard,
@@ -291,6 +291,8 @@ function filesKeeper(db: Database, work?: WorkKeeper) {
   const store = sqliteSessions(db);
   const save = sharedFiles();
   const seen = new Map<string, string>();
+  const { hidden } = records();
+  const permitted = (name: string) => visible(hidden, name);
   const scopes = new Map<string, string[]>();
   let names = new Set<string>();
   const memory = sqliteMemory(db);
@@ -352,6 +354,9 @@ function filesKeeper(db: Database, work?: WorkKeeper) {
           : {}),
       };
       try {
+        view.glossary.project = view.glossary.project.filter(permitted);
+        for (const visit of view.glossary.visits)
+          visit.scopes = visit.scopes.filter(permitted);
         save.path(thread, JSON.stringify(view));
         scopes.set(s.id, [
           ...view.glossary.project,

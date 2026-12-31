@@ -145,6 +145,7 @@ export type Session = {
   id: string;
   title: string;
   group: string;
+  priorGroups?: { until: string; group: string }[];
   threadId: string | null;
   revision: number;
   focus: string;

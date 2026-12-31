@@ -1,6 +1,6 @@
 import { posix } from "node:path";
 import { command, inTemporaryFolder } from "./command";
-import type { Records } from "./records";
+import { visible, type Records } from "./records";
 
 type Term = { term: string; definition: string };
 type Page = {
@@ -14,7 +14,7 @@ export async function glossaryBooks(
   { glossary, hidden }: Records,
   names: Set<string>,
 ) {
-  if (!glossary) return;
+  if (!glossary || !visible(hidden, glossary.global)) return;
   const { space, root, global, aliases = {} } = glossary;
   const sb = (...args: string[]) =>
     inTemporaryFolder((dir) =>
@@ -22,7 +22,7 @@ export async function glossaryBooks(
     );
   const allowed = (path: string) =>
     path.startsWith(root + "/") &&
-    !hidden.some((name) => path.toLowerCase().includes(name.toLowerCase())) &&
+    visible(hidden, path) &&
     /^[\w-]+\/(?:[\w-]+\/)*(?:glossary|glossary\/[\w-]+)\.yaml$/.test(
       path.slice(root.length + 1),
     );
@@ -58,7 +58,12 @@ export async function glossaryBooks(
         const term = item.term.trim();
         const definition = item.definition.trim();
         const key = term.toLowerCase();
-        if (term && definition && !terms.has(key))
+        if (
+          term &&
+          definition &&
+          visible(hidden, [term, definition]) &&
+          !terms.has(key)
+        )
           terms.set(key, { term, definition });
       }
     for (const ref of Object.values(page?.imports ?? {})) {
@@ -68,6 +73,7 @@ export async function glossaryBooks(
   }
   const books = new Map<string, Term[]>();
   for (const name of new Set([global, ...names])) {
+    if (!visible(hidden, name)) continue;
     const id = Object.hasOwn(aliases, name) ? aliases[name] : name;
     const path = `${root}/${id}/glossary.yaml`;
     if (!roots.has(path) || !allowed(path)) continue;

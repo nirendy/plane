@@ -1,5 +1,5 @@
 import type { Requirement, Route, Session, Step, Topic } from "../session";
-import { newSession, newTopic, userEdits } from "../topics";
+import { newSession, newTopic, reassign, userEdits } from "../topics";
 import { assess } from "./attention";
 import { inherited } from "./goals";
 import { withSteps } from "./steps";
@@ -159,7 +159,7 @@ export function mark(s: Session, m: Mark, now: Moment): Session {
       const topic = find(s, s.focus);
       return {
         ...save(s, now, { topic, text: `[project] ${name}` }),
-        group: name,
+        ...reassign(s, name, now.at),
       };
     }
     case "goal": {
