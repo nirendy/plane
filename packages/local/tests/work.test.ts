@@ -115,6 +115,13 @@ test("A draft counted as ready and a link without a snapshot disappeared → dis
       [JSON.stringify({ pullRequests })],
     );
     const found = linked("demo", [], path)!;
+    found.pulls.push({
+      ...found.pulls[4],
+      url: "https://example.org/me/garden/issues/5",
+      attached: undefined,
+      linked: null,
+      at: "2026-01-01",
+    });
     sqliteMemory(db).set("work demo", {
       found: { ...found, issues: [], uses: [] },
     });
