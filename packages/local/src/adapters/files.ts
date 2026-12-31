@@ -4,9 +4,11 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  statSync,
   renameSync,
   writeFileSync,
 } from "node:fs";
+import { visible } from "./records";
 import { dataFolder } from "./sqlite";
 
 export function sharedFiles() {
@@ -25,12 +27,27 @@ export function sharedFiles() {
       mkdirSync(`${folder}/glossary-reads`, { recursive: true, mode: 0o700 });
       save(name, text);
     },
+    allowed(thread: string, hidden: string[]) {
+      return visible(
+        hidden,
+        readFileSync(
+          `${folder}/glossary-reads/${encodeURIComponent(thread)}.json`,
+          "utf8",
+        ),
+      );
+    },
     consultations() {
       const dir = `${folder}/glossary-reads`;
       return existsSync(dir)
         ? readdirSync(dir)
             .filter((name) => name.endsWith(".json"))
-            .map((name) => decodeURIComponent(name.slice(0, -5)))
+            .map(
+              (name) =>
+                [
+                  decodeURIComponent(name.slice(0, -5)),
+                  statSync(`${dir}/${name}`).mtimeMs,
+                ] as const,
+            )
         : [];
     },
     path: (thread: string, text: string) =>

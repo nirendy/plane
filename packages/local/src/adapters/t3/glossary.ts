@@ -8,7 +8,11 @@ type Tool = {
   input: string;
   cwd: string | null;
 };
-type Catalog = { files: Set<string>; space: string; global: string };
+type Catalog = {
+  files: Set<string>;
+  space: string;
+  lookups: Record<string, string>;
+};
 
 function fileIn(text: string, catalog: Catalog, cwd: string | null) {
   if (text.split("/").includes("..") || /[\\$*?`]/.test(text)) return;
@@ -30,7 +34,7 @@ function commands(input: string) {
     return [];
   const parts: string[][] = [[]];
   for (const [word] of command.matchAll(token)) {
-    if (word === "||") return [];
+    if (word === "||" || word === "&&" || word.startsWith("#")) return [];
     if (/^(?:&&|[;|\n])$/.test(word)) parts.push([]);
     else parts.at(-1)!.push(unquote(word));
   }
@@ -44,14 +48,16 @@ function reads(
 ) {
   const name = posix.basename(program ?? "");
   if (args.includes("--help") || args.includes("-h")) return [];
-  if (
-    name === "hand-axi" &&
-    args[0] === "guide" &&
-    args[1] === "term" &&
-    args[2] &&
-    !args.some((s) => s.startsWith("--root"))
-  )
-    return [catalog.global];
+  for (const [prefix, book] of Object.entries(catalog.lookups)) {
+    const words = prefix.split(" ");
+    if (
+      catalog.files.has(book) &&
+      args.length >= words.length &&
+      words.every((word, i) => word === (i === 0 ? name : args[i - 1])) &&
+      !args.some((s) => s.startsWith("--root"))
+    )
+      return [book];
+  }
   if (name === "sb") {
     const space = args.findIndex((s) => s === "-s" || s === "--space");
     if (
@@ -72,7 +78,12 @@ function reads(
   )
     return [];
   if (["sed", "grep", "rg"].includes(name)) {
-    if (args.some((s) => s.startsWith("-i") || s === "--files")) return [];
+    if (
+      args.some(
+        (s) => (name === "sed" && s.startsWith("-i")) || s === "--files",
+      )
+    )
+      return [];
     args = args.slice(args.findIndex((s) => !s.startsWith("-")) + 1);
   }
   return args.flatMap((path) => fileIn(path, catalog, cwd) ?? []);
@@ -101,7 +112,7 @@ export function glossaryReads(
   const db = new Database(path, { readonly: true });
   try {
     const tools = db
-      .query<Tool, [string, string]>(
+      .query<Tool, [string, string, string]>(
         `SELECT coalesce(json_extract(i.payload_json,'$.startedAt'),i.updated_at) AS "at",
       json_extract(i.payload_json,'$.toolName') tool,json_extract(i.payload_json,'$.input') input,
       json_extract(i.payload_json,'$.cwd') cwd
@@ -109,7 +120,7 @@ export function glossaryReads(
       JOIN orchestration_v2_projection_runs r ON i.run_id=r.run_id AND i.thread_id=r.thread_id
       WHERE i.thread_id=? AND json_extract(r.payload_json,'$.userMessageId') IN (SELECT value FROM json_each(?)) AND t.archived_at IS NULL AND t.deleted_at IS NULL AND i.status='completed'
       AND i.type IN ('command_execution','dynamic_tool') AND i.updated_at>=t.created_at
-      AND (input LIKE '%glossary%' OR input LIKE '%guide term%' OR cwd LIKE '%/glossary')
+      AND (input LIKE '%glossary%' OR EXISTS (SELECT 1 FROM json_each(?) WHERE instr(input,value)>0) OR cwd LIKE '%/glossary')
       AND coalesce(json_extract(i.payload_json,'$.isError'),0)=0
       AND json_extract(i.payload_json,'$.error') IS NULL
       AND coalesce(json_extract(i.payload_json,'$.sourceThreadId'),i.thread_id)=i.thread_id
@@ -117,7 +128,13 @@ export function glossaryReads(
       AND (i.type='command_execution' OR lower(tool) IN ('read','read_file','readfile','functions.read'))
       ORDER BY i.ordinal DESC LIMIT 256`,
       )
-      .all(thread, JSON.stringify(messages));
+      .all(
+        thread,
+        JSON.stringify(messages),
+        JSON.stringify(
+          Object.keys(catalog.lookups).map((name) => name.split(" ")[0]),
+        ),
+      );
     return tools
       .reverse()
       .flatMap((row) =>

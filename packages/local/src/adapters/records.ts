@@ -16,6 +16,7 @@ export type Records = {
     root: string;
     global: string;
     discover?: boolean;
+    lookups?: Record<string, string>;
     reasons?: { shared: string; url?: string };
     aliases?: Record<string, string>;
   };

@@ -1,4 +1,3 @@
-import { discovery } from "./discovery";
 import { createHash } from "node:crypto";
 import type { Database } from "bun:sqlite";
 import { reconcilePulls, type Work } from "@plane/application/work";
@@ -27,6 +26,7 @@ import {
   lastVisit,
   userTurns,
 } from "./adapters/t3/runs";
+import { discovery } from "./discovery";
 import { promptTime } from "./reminders";
 import { eachOf, workKeeper, type WorkKeeper } from "./work";
 
