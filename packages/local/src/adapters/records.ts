@@ -11,6 +11,12 @@ export type Rule = {
 };
 export type Offer = { kind: string; list: string };
 export type Records = {
+  glossary?: {
+    space: string;
+    root: string;
+    global: string;
+    aliases?: Record<string, string>;
+  };
   owners: string[];
   hidden: string[];
   projects: Record<string, string>;

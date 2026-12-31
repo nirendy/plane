@@ -55,9 +55,11 @@ export function workKeeper(db: Database) {
       const own = projectOf(s);
       const project = (name: string) =>
         (known.shared.includes(name) && own) || known.projects[name] || name;
+      const links = [...pulls(thread, work), ...work.issues.map(issue)];
       return {
         title: work.title,
-        links: [...pulls(thread, work), ...work.issues.map(issue)]
+        repositories: links.map(({ project, at }) => ({ project, at })),
+        links: links
           .map((link) => ({ ...link, project: project(link.project) }))
           .sort((a, b) => a.at.localeCompare(b.at)),
         uses: work.uses.map(use),

@@ -12,6 +12,7 @@ import {
 import { projectsView, type Project } from "@plane/application/tasks";
 import { userMessages } from "./adapters/t3/chats";
 import { smallModel } from "./adapters/codex";
+import { glossaryBooks } from "./adapters/glossary";
 import { sharedFiles } from "./adapters/files";
 import { often } from "./adapters/forges";
 import { askToRead } from "./adapters/permit";
@@ -215,7 +216,8 @@ export async function update(threads: string[]) {
   });
   for (const problem of await work.refresh()) console.error(problem);
   await refreshProjects(db);
-  filesKeeper(db, work)();
+  const names = filesKeeper(db, work)();
+  await publishGlossary(names);
   console.log(JSON.stringify(count));
 }
 
@@ -243,9 +245,22 @@ export function publishSaved(db: Database) {
   }
 }
 
+async function publishGlossary(names: Set<string>) {
+  const save = sharedFiles();
+  try {
+    const glossary = await glossaryBooks(records(), names);
+    save.glossary(JSON.stringify(glossary));
+  } catch {
+    save.glossary();
+    console.error("Could not refresh glossary hints.");
+  }
+}
+
 async function keepFiles(db: Database, work: WorkKeeper) {
   const save = filesKeeper(db, work);
   let again = 0;
+  let published = "";
+  let publishing = false;
   for (;;) {
     if (Date.now() >= again) {
       again = Date.now() + quarter;
@@ -254,7 +269,17 @@ async function keepFiles(db: Database, work: WorkKeeper) {
       );
     }
     try {
-      save();
+      const names = save();
+      const key = JSON.stringify([again, ...[...names].sort()]);
+      if (!publishing && published !== key) {
+        publishing = true;
+        published = key;
+        void publishGlossary(names)
+          .catch((e: unknown) => console.error(String(e)))
+          .finally(() => {
+            publishing = false;
+          });
+      }
     } catch (e) {
       console.error(`Shared views: ${String(e)}`);
     }
@@ -266,6 +291,8 @@ function filesKeeper(db: Database, work?: WorkKeeper) {
   const store = sqliteSessions(db);
   const save = sharedFiles();
   const seen = new Map<string, string>();
+  const scopes = new Map<string, string[]>();
+  let names = new Set<string>();
   const memory = sqliteMemory(db);
   let shown = "";
   let waitingFor = "";
@@ -290,7 +317,8 @@ function filesKeeper(db: Database, work?: WorkKeeper) {
       .filter((s) => s.threadId)
       .map((s) => s.id + ":" + versionOf(s))
       .join(" ");
-    if (current === waitingFor && shown === catalog && !stale.length) return;
+    if (current === waitingFor && shown === catalog && !stale.length)
+      return names;
     const chats = evidence(sessions, workKeeper(db));
     const workOf = new Map(chats.map((chat) => [chat.session.id, chat.work]));
     try {
@@ -325,6 +353,10 @@ function filesKeeper(db: Database, work?: WorkKeeper) {
       };
       try {
         save.path(thread, JSON.stringify(view));
+        scopes.set(s.id, [
+          ...view.glossary.project,
+          ...view.glossary.visits.flatMap((v) => v.scopes),
+        ]);
         seen.set(s.id, versionOf(s));
       } catch (e) {
         console.error(`${thread}: ${String(e)}`);
@@ -353,6 +385,14 @@ function filesKeeper(db: Database, work?: WorkKeeper) {
     } catch (e) {
       console.error(`Open tasks: ${String(e)}`);
     }
+    names = new Set(
+      sessions.flatMap((s) =>
+        s.threadId && (!s.control || s.control.mode === "open")
+          ? (scopes.get(s.id) ?? [])
+          : [],
+      ),
+    );
+    return names;
   }
 }
 
