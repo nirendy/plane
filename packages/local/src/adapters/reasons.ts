@@ -220,6 +220,6 @@ export async function reasonBooks(
     for (const name of Object.keys(book))
       if (!visible(hidden, name)) delete book[name];
   }
-  if (!secret.test(JSON.stringify(result)) && visible(hidden, result))
-    return result;
+  if (secret.test(JSON.stringify(result)) || !visible(hidden, result)) return;
+  return result;
 }
