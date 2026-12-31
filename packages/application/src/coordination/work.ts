@@ -22,6 +22,7 @@ type At<T> = T & { at: string };
 export type Work = {
   title: string;
   links: At<Link>[];
+  repositories?: At<Pick<Link, "project">>[];
   uses: At<Use>[];
   chats: ChatLink[];
 };

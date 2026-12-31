@@ -1,6 +1,7 @@
 import type { Attention, Session, Topic } from "@plane/domain/session";
 import { quickAnswers } from "./answers";
 import type { Connection } from "./connections";
+import { glossaryOf } from "./glossary";
 import { projectsOf, stepsView, type Work } from "./work";
 
 type Branch = Pick<Topic, "id" | "question"> & {
@@ -34,6 +35,7 @@ export function pathView(
       note: check?.note ?? "",
     })),
     projects: projectsOf(s, work),
+    glossary: glossaryOf(s, work),
     connections,
     ...(s.steps ? { steps: stepsView(s, work) } : {}),
   };

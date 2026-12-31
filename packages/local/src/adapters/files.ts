@@ -1,5 +1,6 @@
 import {
   existsSync,
+  rmSync,
   mkdirSync,
   readFileSync,
   renameSync,
@@ -19,6 +20,10 @@ export function sharedFiles() {
   return {
     path: (thread: string, text: string) =>
       save(`paths/${encodeURIComponent(thread)}`, text),
+    glossary: (text?: string) =>
+      text
+        ? save("glossary", text)
+        : rmSync(`${folder}/glossary.json`, { force: true }),
     waiting: (text: string) => save("waiting", text),
     projects: (text: string) => save("projects", text),
   };

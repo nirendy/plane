@@ -11,6 +11,12 @@ export type Rule = {
 };
 export type Offer = { kind: string; list: string };
 export type Records = {
+  glossary?: {
+    space: string;
+    root: string;
+    global: string;
+    aliases?: Record<string, string>;
+  };
   owners: string[];
   hidden: string[];
   projects: Record<string, string>;
@@ -39,4 +45,9 @@ export function records(): Records {
     mayRead: "",
     ...known,
   };
+}
+
+export function visible(hidden: string[], value: unknown) {
+  const text = JSON.stringify(value).toLowerCase();
+  return !hidden.some((name) => text.includes(name.toLowerCase()));
 }

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { applyUser } from "@plane/domain/topics";
 import type { Mark } from "@plane/domain/marks";
 import type { Attention, Session, Step } from "@plane/domain/session";
 import { mark, start } from "@plane/domain/marks";
@@ -359,4 +360,36 @@ test("A minor release and a costly delay both asked for attention → keep the d
     now,
   );
   expect(waitingView(next)[0].attention).toBeUndefined();
+});
+
+test("An umbrella project erased each step's vocabulary → keep the original repository across revisits and reset on reassignment", () => {
+  const s = chat("a", [
+    { type: "project", name: "Club / Grounds" },
+    { type: "steps", steps: [step("hose", [1, 5]), step("fence", [3])] },
+  ]);
+  const w = work("A", 2);
+  const first = w.links[0];
+  const grouped = {
+    ...w,
+    links: [{ ...first, project: "Club" }],
+    repositories: [first],
+  };
+  const same = mark(
+    s,
+    { type: "project", name: s.group },
+    { at: at(11), heard: null },
+  );
+  const moved = applyUser({ at: at(12), id: "edit" }, same, {
+    type: "group",
+    group: "Shed",
+  });
+  expect(pathView(moved, grouped).glossary).toEqual({
+    project: ["grounds", "club"],
+    visits: [
+      { since: at(1), scopes: ["garden", "grounds", "club"] },
+      { since: at(3), scopes: ["grounds", "club"] },
+      { since: at(5), scopes: ["garden", "grounds", "club"] },
+      { since: at(12), scopes: ["shed"] },
+    ],
+  });
 });

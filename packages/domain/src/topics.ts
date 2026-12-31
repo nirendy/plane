@@ -129,6 +129,31 @@ function log(
   return [...s.history, { at, who, topic, text }];
 }
 
+const projectMark = "[project] ";
+export function priorGroups(s: Session) {
+  if (s.priorGroups) return s.priorGroups;
+  const records = s.history.filter(
+    (h) => h.who === "agent" && h.text.startsWith(projectMark),
+  );
+  return records.slice(1).flatMap(({ at, text }, i) => {
+    const previous = records[i].text;
+    return previous === text
+      ? []
+      : [{ until: at, group: previous.slice(projectMark.length) }];
+  });
+}
+
+export function reassign(s: Session, group: string, at: string) {
+  const before = priorGroups(s);
+  return {
+    group,
+    priorGroups:
+      group === s.group || (!s.group && !before.length)
+        ? before
+        : [...before, { until: at, group: s.group }],
+  };
+}
+
 export function applyUser(
   event: { at: string; id: string },
   s: Session,
@@ -153,7 +178,7 @@ export function applyUser(
       return { ...next, involvement: a.value };
     case "group":
       check(typeof a.group === "string", "Invalid group");
-      return { ...next, group: a.group.trim() };
+      return { ...next, ...reassign(s, a.group.trim(), event.at) };
     case "focus":
       return { ...next, focus: find(s, a.id).id };
     case "ask": {
