@@ -111,8 +111,7 @@ export async function reasonBooks(
       ? `${path.split("/decisions/")[0]}/${number}`
       : undefined;
   });
-  for (const [key, paths] of grouped)
-    if (key && paths.length === 1) numbers.set(paths[0], posix.basename(key));
+
   const todo = [
     shared,
     ...[...files]
@@ -215,8 +214,22 @@ export async function reasonBooks(
       }
     }
   }
+  const loaded = new Map(
+    [...chapters.values()].flatMap((page) =>
+      page.statements.map((s) => [s.record.source, s.id] as const),
+    ),
+  );
+  for (const [key, paths] of grouped) {
+    if (!key) continue;
+    const number = posix.basename(key);
+    if (paths.every((path) => loaded.get(path)?.startsWith(number + "-")))
+      for (const path of paths) numbers.set(path, number);
+  }
   const result = reasoning(owners, chapters, numbers);
-  for (const book of Object.values(result.books)) {
+  for (const book of [
+    ...Object.values(result.books),
+    ...Object.values(result.matches),
+  ]) {
     for (const name of Object.keys(book))
       if (!visible(hidden, name)) delete book[name];
   }

@@ -1,3 +1,4 @@
+import { discovery } from "./discovery";
 import { createHash } from "node:crypto";
 import type { Database } from "bun:sqlite";
 import { reconcilePulls, type Work } from "@plane/application/work";
@@ -192,6 +193,7 @@ export async function watch() {
   const work = workKeeper(db);
   await Promise.all([
     keepLinks(db, work),
+    keepGlossaries(db),
     keepFiles(db, work),
     keepStates(work),
   ]);
@@ -218,6 +220,7 @@ export async function update(threads: string[]) {
   await refreshProjects(db);
   const names = filesKeeper(db, work)();
   await publishGlossary(names);
+  await discovery(db)(threads);
   console.log(JSON.stringify(count));
 }
 
@@ -421,6 +424,16 @@ async function keepLinks(db: Database, work: WorkKeeper) {
         failed.set(turn.thread, { again: Date.now() + wait, wait });
       }
     }
+    await Bun.sleep(10_000);
+  }
+}
+
+async function keepGlossaries(db: Database) {
+  const discover = discovery(db);
+  for (;;) {
+    await discover().catch(() =>
+      console.error("Cannot refresh glossary reads."),
+    );
     await Bun.sleep(10_000);
   }
 }
