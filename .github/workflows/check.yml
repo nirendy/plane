@@ -63,6 +63,16 @@ jobs:
           curl -fsSL "https://codeload.github.com/nirendy/projections-archify/tar.gz/$ADAPTER" | tar xz --strip-components=1
           bash setup.sh
           node review.mjs "$RUNNER_TEMP/comparison.json" "$RUNNER_TEMP/sequence/archify.html" 'Plane · Saved correction to agent acknowledgment'
+          bun - "$RUNNER_TEMP/sequence/archify.html" <<'JS'
+          const page = process.argv.at(-1);
+          const html = await Bun.file(page).text();
+          const js = new Bun.Transpiler({ loader: "js", minifyWhitespace: true, minifySyntax: true });
+          const compact = html
+            .replace(/<style id="archify-fonts">[\s\S]*?<\/style>/, "")
+            .replace(/<script>([\s\S]*?)<\/script>/g, (_, code) =>
+              "<script>" + js.transformSync(code).replace(/<\/script/gi, "<\\/script") + "</script>");
+          await Bun.write(page, compact);
+          JS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: plane-sequence
@@ -92,7 +102,7 @@ jobs:
           fi
           page="$RUNNER_TEMP/sequence/archify.html"
           test -s "$page" && test ! -L "$page" || exit 1
-          test "$(wc -c < "$page")" -le 16777216
+          test "$(wc -c < "$page")" -le 1048576
           number=$(jq -n --rawfile body "$page" --arg sha "$HEAD_SHA" \
             '{type:"embedded_html",body:$body,commit_oid:$sha}' | \
             gh api -X PUT -H 'X-GitHub-Api-Version: 2026-03-10' \

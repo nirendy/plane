@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Database } from "bun:sqlite";
-import { reconcilePulls, type Work } from "@plane/application/work";
+import { activeStep, reconcilePulls, type Work } from "@plane/application/work";
 import { connectionsOf } from "@plane/application/connections";
 import { paths, ticketFor, type Mark } from "@plane/application/marks";
 import { recoverRequests } from "@plane/application/reader";
@@ -10,6 +10,7 @@ import {
   waitingView,
 } from "@plane/application/view";
 import { projectsView, type Project } from "@plane/application/tasks";
+import { consultations } from "./adapters/t3/consultations";
 import { userMessages } from "./adapters/t3/chats";
 import { smallModel } from "./adapters/codex";
 import { glossaryBooks } from "./adapters/glossary";
@@ -303,6 +304,16 @@ function filesKeeper(db: Database, work?: WorkKeeper) {
     const projects = memory.get<Project[]>(descriptions) ?? [];
     const catalog = JSON.stringify(projects);
     const sessions = store.sessions();
+    try {
+      const byThread = new Map(sessions.map((s) => [s.threadId, s]));
+      const links = consultations().map((link) => {
+        const source = byThread.get(link.source);
+        return { ...link, step: source ? activeStep(source)(link.at) : null };
+      });
+      save.consultations(JSON.stringify(links));
+    } catch (e) {
+      console.error(`Consultations: ${String(e)}`);
+    }
     const reviews = new Map(
       sessions.flatMap((s) => {
         const review = memory.get<Review>(`review ${s.id}`);
