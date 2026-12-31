@@ -1,5 +1,6 @@
 import { posix } from "node:path";
 import { command, inTemporaryFolder } from "./command";
+import { reasonBooks } from "./reasons";
 import { visible, type Records } from "./records";
 
 type Term = { term: string; definition: string };
@@ -81,5 +82,16 @@ export async function glossaryBooks(
     await read(path, terms, new Set());
     if (terms.size) books.set(name, [...terms.values()]);
   }
-  return { global, books: Object.fromEntries(books) };
+  const words = { global, books: Object.fromEntries(books) };
+  try {
+    const reasons = await reasonBooks(glossary, hidden, names, sb);
+    if (
+      reasons &&
+      Buffer.byteLength(JSON.stringify({ ...words, reasons })) < 1_048_576
+    )
+      return { ...words, reasons };
+  } catch {
+    console.error("Could not refresh reasoning hints.");
+  }
+  return words;
 }
