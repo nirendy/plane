@@ -15,6 +15,7 @@ export type Records = {
     space: string;
     root: string;
     global: string;
+    reasons?: { shared: string; url?: string };
     aliases?: Record<string, string>;
   };
   owners: string[];

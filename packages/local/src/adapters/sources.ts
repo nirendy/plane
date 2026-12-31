@@ -14,7 +14,7 @@ import type { Rule } from "./records";
 import { dataFolder } from "./sqlite";
 
 const age = 6 * 3_600_000;
-const secret =
+export const secret =
   /-----BEGIN [A-Z ]*PRIVATE KEY|\b(?:sk-|ghp_|gho_|github_pat_|xox[baprs]-|AKIA|AIza|glpat-|eyJ)[\w-]{14,}|(?:password|passphrase|token|api[_-]?key|secret)["']?\s*[:=]\s*["']?[\w+/-]{16,}/i;
 
 export function sources() {
