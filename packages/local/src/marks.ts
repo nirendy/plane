@@ -314,7 +314,10 @@ function filesKeeper(db: Database, work?: WorkKeeper) {
       const byThread = new Map(sessions.map((s) => [s.threadId, s]));
       const links = consultations().map((link) => {
         const source = byThread.get(link.source);
-        return { ...link, step: source ? activeStep(source)(link.at) : null };
+        return {
+          ...link,
+          step: source ? activeStep(source)(link.questionAt ?? link.at) : null,
+        };
       });
       save.consultations(JSON.stringify(links));
     } catch (e) {
