@@ -4,6 +4,9 @@ type Reason = {
   status: string;
   summary: string;
   source: string;
+  revision?: string;
+  priority?: number;
+  confidence?: number;
   url?: string;
   review?: string;
 };

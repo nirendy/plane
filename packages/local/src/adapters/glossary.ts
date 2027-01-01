@@ -1,3 +1,4 @@
+import { contentRevision } from "./revision";
 import { posix } from "node:path";
 import { command, inTemporaryFolder } from "./command";
 import { reasonBooks } from "./reasons";
@@ -10,6 +11,7 @@ type Term = {
   status?: string;
   avoid?: string[];
   source?: string;
+  revision?: string;
   title?: string;
   url?: string;
 };
@@ -64,19 +66,23 @@ export async function glossaryLibrary({ glossary, hidden }: Records) {
   const base =
     glossary.reasons?.url &&
     URL.parse(glossary.reasons.url.replace(/\/?$/, "/"));
-  const cache = new Map<string, Page>();
+  const cache = new Map<string, { page: Page; revision: string }>();
   async function read(path: string, terms: Term[], seen: Set<string>) {
     if (!files.has(path) || seen.has(path) || seen.size >= 32) return;
     seen.add(path);
     if (!cache.has(path)) {
       try {
-        cache.set(path, Bun.YAML.parse(await sb("read", path)) as Page);
+        const text = await sb("read", path);
+        cache.set(path, {
+          page: Bun.YAML.parse(text) as Page,
+          revision: contentRevision(text),
+        });
       } catch {
         console.error(`Cannot load glossary: ${path}`);
         return;
       }
     }
-    const page = cache.get(path);
+    const { page, revision } = cache.get(path)!;
     if (Array.isArray(page?.terms))
       for (const item of page.terms) {
         if (
@@ -100,6 +106,7 @@ export async function glossaryLibrary({ glossary, hidden }: Records) {
           term,
           definition,
           source: path,
+          revision,
           status: item.status,
           avoid: avoid.length ? avoid : undefined,
           title: typeof page.title === "string" ? page.title : undefined,

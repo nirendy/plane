@@ -1,3 +1,4 @@
+import { contentRevision } from "./revision";
 import { posix } from "node:path";
 import {
   reasoning,
@@ -131,6 +132,7 @@ export async function reasonBooks(
     const data = Bun.YAML.parse(header ? header[1] : content) as Fields;
     const file = header ? path.split("/decisions/")[0] + "/tenets.yaml" : path;
     const page = chapters.get(file)!;
+    const revision = contentRevision(content);
     const add = (id: string, fields: Fields, heading = "") => {
       const value = statement(path, id, fields, heading, base);
       if (
@@ -138,7 +140,19 @@ export async function reasonBooks(
         visible(hidden, [id, value.record]) &&
         !secret.test(JSON.stringify([id, value.record]))
       )
-        page.statements.push(value);
+        page.statements.push({
+          ...value,
+          record: {
+            ...value.record,
+            revision,
+            priority:
+              typeof fields.priority === "number" ? fields.priority : undefined,
+            confidence:
+              typeof fields.confidence === "number"
+                ? fields.confidence
+                : undefined,
+          },
+        });
     };
     if (header) {
       add(

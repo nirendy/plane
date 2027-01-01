@@ -69,6 +69,7 @@
         "@plane/application": "workspace:*",
         "@plane/domain": "workspace:*",
         "@plane/protocol": "workspace:*",
+        "yaml": "^2.9.1",
       },
     },
     "packages/protocol": {

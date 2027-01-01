@@ -1,3 +1,4 @@
+import { changes } from "./adapters/revision";
 import type { Database } from "bun:sqlite";
 import { consulted } from "@plane/application/glossary";
 import { sharedFiles } from "./adapters/files";
@@ -12,7 +13,7 @@ const minute = 60_000;
 const lifetime = 15 * minute;
 const settings = ({ glossary, hidden, mayRead } = records()) => {
   const check = process.env.PLANE_MAY_READ ?? mayRead;
-  return { check, key: JSON.stringify([glossary, hidden, check]) };
+  return { check, key: JSON.stringify([glossary, hidden, check, changes()]) };
 };
 export function discovery(db: Database) {
   const save = sharedFiles();

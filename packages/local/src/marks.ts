@@ -27,6 +27,8 @@ import {
   lastVisit,
   userTurns,
 } from "./adapters/t3/runs";
+import { keepControls } from "./controls";
+import { changes } from "./adapters/revision";
 import { discovery } from "./discovery";
 import { promptTime } from "./reminders";
 import { eachOf, workKeeper, type WorkKeeper } from "./work";
@@ -193,6 +195,7 @@ export async function watch() {
   const db = openStore();
   const work = workKeeper(db);
   await Promise.all([
+    keepControls(db),
     keepLinks(db, work),
     keepGlossaries(db),
     keepFiles(db, work),
@@ -274,7 +277,7 @@ async function keepFiles(db: Database, work: WorkKeeper) {
     }
     try {
       const names = save();
-      const key = JSON.stringify([again, ...[...names].sort()]);
+      const key = JSON.stringify([again, changes(), ...[...names].sort()]);
       if (!publishing && published !== key) {
         publishing = true;
         published = key;
