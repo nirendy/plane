@@ -68,7 +68,7 @@ type Request = {
   thread: string;
   environment: string;
   at: number;
-  action: Review;
+  action: Review | { kind: "rate" };
 };
 
 function read(path: string) {

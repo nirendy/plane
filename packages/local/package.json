@@ -6,6 +6,7 @@
     ".": "./src/server.ts",
     "./reminders": "./src/reminders.ts",
     "./marks": "./src/marks.ts",
+    "./ratings": "./src/ratings.ts",
     "./related": "./src/related.ts"
   },
   "dependencies": {
