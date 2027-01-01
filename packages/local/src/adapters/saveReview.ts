@@ -112,11 +112,13 @@ export async function saveReview(
   }
   if (text === file.content) return { ok: false, message: "Nothing changed." };
   const current = await visibleTurns(thread);
+  const refreshed = published(thread, action, current, glossary);
   if (
     !authorized() ||
     environment !== localEnvironment() ||
     JSON.stringify(records()) !== JSON.stringify(config) ||
-    !published(thread, action, current, glossary)
+    !refreshed ||
+    refreshed.referenced
   )
     return conflict;
   const operation =
