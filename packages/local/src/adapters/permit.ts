@@ -1,3 +1,5 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import type { ReadingPermit } from "@plane/application/ports";
 import { command, inTemporaryFolder } from "./command";
 import { records } from "./records";
@@ -15,19 +17,19 @@ export const askToRead: ReadingPermit = async (thread) => {
 
 export async function permittedTurns(thread: string, check: string) {
   const raw = await inTemporaryFolder(async (cwd) => {
-    const child = Bun.spawn(
-      ["sh", "-c", `${check} "$1" --json`, "sh", thread],
+    const { stdout } = await promisify(execFile)(
+      "sh",
+      ["-c", `${check} "$1" --json`, "sh", thread],
       {
         cwd,
-        stdout: "pipe",
-        stderr: "ignore",
         timeout: 90_000,
         killSignal: "SIGKILL",
+        maxBuffer: 32 * 1024 * 1024,
       },
-    );
-    const output = await new Response(child.stdout).json();
-    if (await child.exited) throw Error("Unable to verify visible turns");
-    return output as unknown;
+    ).catch(() => {
+      throw Error("Unable to verify visible turns");
+    });
+    return JSON.parse(stdout) as unknown;
   });
   const path = raw as {
     thread: string;

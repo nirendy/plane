@@ -11,6 +11,7 @@ export type Rule = {
 };
 export type Offer = { kind: string; list: string };
 export type Records = {
+  controls?: { inbox: string; devices: string[] };
   glossary?: {
     space: string;
     root: string;
