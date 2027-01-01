@@ -1,4 +1,8 @@
-import { localEnvironment, visibleTurns } from "./adapters/controlAccess";
+import {
+  localEnvironment,
+  visibleTurns,
+  validThread,
+} from "./adapters/controlAccess";
 import {
   feedback,
   pruneRatings,
@@ -88,15 +92,11 @@ export function rate(
   id: string,
   action: unknown,
   turns: string[],
-): void {
+): string {
   try {
     const environment = localEnvironment();
     const { previous, rating, clear } = parse(id, action);
-    if (
-      typeof thread !== "string" ||
-      !/^[a-z0-9][\w:.%-]*$/i.test(thread) ||
-      encodeURIComponent(thread).length > 250
-    )
+    if (!validThread(thread))
       throw new RatingError("Conversation unavailable.");
     let shown: Feedback[] = [];
     feedback(environment, thread, (saved) => {
@@ -122,9 +122,15 @@ export function rate(
       if (next.length > 200)
         throw new RatingError("Too many ratings in this conversation.");
       shown = next.filter(permitted);
+      publishRatings(thread, []);
       return next;
     });
-    publishRatings(thread, shown);
+    try {
+      publishRatings(thread, shown);
+    } catch {
+      return "Rating saved. Display refresh pending.";
+    }
+    return clear ? "Rating cleared." : "Rating saved.";
   } catch (error) {
     if (error instanceof RatingError) throw error;
     throw Error("Cannot save rating. Refresh before retrying.");
@@ -142,7 +148,6 @@ async function current(environment: string, thread: string) {
   }
 }
 
-let cursor = "";
 export async function refreshRatings(): Promise<void> {
   try {
     const config = records();
@@ -154,11 +159,7 @@ export async function refreshRatings(): Promise<void> {
     const environment = localEnvironment();
     const threads = ratedThreads(environment);
     pruneRatings(threads);
-    const start = threads.findIndex((thread) => thread > cursor);
-    const batch =
-      start > 0 ? threads.slice(start, start + 8) : threads.slice(0, 8);
-    cursor = batch.at(-1) ?? "";
-    await eachOf(batch, async (thread) => {
+    await eachOf(threads, async (thread) => {
       publishRatings(thread, await current(environment, thread));
     });
   } catch {

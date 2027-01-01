@@ -25,18 +25,20 @@ export function localEnvironment() {
   return id;
 }
 
+export const validThread = (thread: string) =>
+  typeof thread === "string" &&
+  /^[a-z0-9][\w:.%-]{0,249}$/i.test(thread) &&
+  encodeURIComponent(thread).length <= 250;
 export async function visibleTurns(thread: string) {
   const config = records();
   const check = process.env.PLANE_MAY_READ ?? config.mayRead;
   if (
     !config.controls ||
     !check.trim() ||
-    typeof thread !== "string" ||
-    !/^[a-z0-9][\w:.%-]{0,249}$/i.test(thread) ||
-    encodeURIComponent(thread).length > 250 ||
+    !validThread(thread) ||
     !visible(config.hidden, thread) ||
     (savedSession(thread, false)?.control?.mode ?? "open") !== "open" ||
-    !endedSince("", undefined, true).some((t) => t.thread === thread)
+    !endedSince("", undefined, true, thread).length
   )
     throw Error("Conversation unavailable.");
   const turns = await permittedTurns(thread, check);

@@ -20,7 +20,8 @@ function controls(db: Database) {
       if (!authorized()) throw Error();
       if (action.kind === "rate") {
         try {
-          rate(thread, id, action, turns);
+          const message = rate(thread, id, action, turns);
+          return finish({ ok: true, message });
         } catch (error) {
           return finish({
             ok: false,
@@ -28,7 +29,6 @@ function controls(db: Database) {
               error instanceof Error ? error.message : "Cannot save rating.",
           });
         }
-        return finish({ ok: true, message: "Rating saved." });
       }
       finish(
         await saveReview(

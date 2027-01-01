@@ -167,21 +167,22 @@ export function endedSince(
   since: string,
   path = statePath(),
   latestCompleted = false,
+  thread: string | null = null,
 ): EndedTurn[] {
   if (!existsSync(path)) return [];
   const db = new Database(path, { readonly: true });
   try {
     return db
-      .query<{ thread: string; until: string | null }, [string]>(
+      .query<{ thread: string; until: string | null }, [string, string | null]>(
         `SELECT t.thread_id thread, (
         SELECT r.completed_at FROM orchestration_v2_projection_runs r
         WHERE r.thread_id=t.thread_id ${latestCompleted ? "AND r.completed_at IS NOT NULL" : ""} ORDER BY r.ordinal DESC LIMIT 1) until
       FROM orchestration_v2_projection_threads t
-      WHERE t.deleted_at IS NULL AND t.archived_at IS NULL AND t.updated_at>=?
+      WHERE t.deleted_at IS NULL AND t.archived_at IS NULL AND t.updated_at>=? AND t.thread_id=coalesce(?,t.thread_id)
         AND EXISTS (SELECT 1 FROM orchestration_v2_projection_messages m
           WHERE m.thread_id=t.thread_id AND ${byUser})`,
       )
-      .all(since)
+      .all(since, thread)
       .flatMap(({ thread, until }) => (until ? [{ thread, until }] : []));
   } finally {
     db.close();
