@@ -122,6 +122,7 @@ try {
       console.log(
         [
           current.title,
+          ...(current.sidebar ? [`Sidebar project: ${current.sidebar}`] : []),
           ...outline(current),
           ...checklist(current),
           ...(current.steps ?? []).map(
@@ -155,10 +156,16 @@ try {
         acknowledge(session, t3, "updated");
       } catch {}
     }
+    const sidebar = s && path.sidebar(s);
     console.log(
       s
         ? [
-            `Project: ${s.group || "none"}`,
+            ...(sidebar
+              ? [
+                  `Sidebar project: ${sidebar}`,
+                  `Saved fallback: ${s.group || "none"}`,
+                ]
+              : [`Project: ${s.group || "none"}`]),
             ...outline(s),
             ...(s.steps ?? []).map((step) =>
               [step.id, step.role, step.state, step.label, step.note].join(

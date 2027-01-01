@@ -10,6 +10,7 @@ import {
   waitingView,
 } from "@plane/application/view";
 import { projectsView, type Project } from "@plane/application/tasks";
+import { inSidebar } from "./adapters/t3/projectGroups";
 import { consultations } from "./adapters/t3/consultations";
 import { userMessages } from "./adapters/t3/chats";
 import { smallModel } from "./adapters/codex";
@@ -50,9 +51,23 @@ function evidence(
 }
 
 type Review = { at: string; key: string };
-const reviewKey = (id: string, revision: number, turn: string, work?: Work) =>
+const reviewKey = (
+  id: string,
+  revision: number,
+  turn: string,
+  work?: Work,
+  sidebar?: string,
+) =>
   createHash("sha256")
-    .update(JSON.stringify([id, revision, turn, work?.links ?? []]))
+    .update(
+      JSON.stringify([
+        id,
+        revision,
+        turn,
+        work?.links ?? [],
+        ...(sidebar ? [sidebar] : []),
+      ]),
+    )
     .digest("hex")
     .slice(0, 20);
 const day = 86_400_000;
@@ -64,11 +79,16 @@ export function localPath(thread: string, standalone = false) {
   const path = paths(store);
   return {
     session: () => path.at(thread),
+    sidebar: (s: NonNullable<ReturnType<typeof path.at>>) =>
+      standalone ? undefined : inSidebar([s], records().hidden)[0]?.sidebar,
     review(expected?: string) {
       const memory = sqliteMemory(db);
       const result = db
         .transaction(() => {
-          const session = path.at(thread);
+          const sessions = standalone
+            ? store.sessions().map((s) => ({ ...s, sidebar: undefined }))
+            : inSidebar(store.sessions(), records().hidden);
+          const session = sessions.find((s) => s.threadId === thread);
           if (!session)
             throw Error(
               "No path to review. Do not create one just to record a check.",
@@ -84,10 +104,16 @@ export function localPath(thread: string, standalone = false) {
             );
           const work = standalone
             ? undefined
-            : evidence(store.sessions(), workKeeper(db)).find(
+            : evidence(sessions, workKeeper(db)).find(
                 (row) => row.session.id === session.id,
               )?.work;
-          const key = reviewKey(session.id, session.revision, turn, work);
+          const key = reviewKey(
+            session.id,
+            session.revision,
+            turn,
+            work,
+            session.sidebar,
+          );
           if (expected !== undefined) {
             if (expected !== key)
               throw Error(
@@ -298,8 +324,6 @@ function filesKeeper(db: Database, work?: WorkKeeper) {
   const store = sqliteSessions(db);
   const save = sharedFiles();
   const seen = new Map<string, string>();
-  const { hidden } = records();
-  const permitted = (name: string) => visible(hidden, name);
   const scopes = new Map<string, string[]>();
   let names = new Set<string>();
   const memory = sqliteMemory(db);
@@ -309,7 +333,11 @@ function filesKeeper(db: Database, work?: WorkKeeper) {
   function publish() {
     const projects = memory.get<Project[]>(descriptions) ?? [];
     const catalog = JSON.stringify(projects);
-    const sessions = store.sessions();
+    const { hidden } = records();
+    const permitted = (name: string) => visible(hidden, name);
+    const saved = store.sessions();
+    const sessions = inSidebar(saved, hidden);
+    const originals = new Map(saved.map((s) => [s.id, s]));
     try {
       const byThread = new Map(sessions.map((s) => [s.threadId, s]));
       const links = consultations().map((link) => {
@@ -331,7 +359,7 @@ function filesKeeper(db: Database, work?: WorkKeeper) {
     );
     const turns = userTurns([...reviews.keys()]);
     const versionOf = (s: (typeof sessions)[number]) =>
-      `${s.revision} ${work?.version() ?? 0} ${reviews.get(s.threadId ?? "")?.at ?? ""} ${turns.get(s.threadId ?? "") ?? ""}`;
+      `${JSON.stringify(s.sidebar)} ${s.revision} ${work?.version() ?? 0} ${reviews.get(s.threadId ?? "")?.at ?? ""} ${turns.get(s.threadId ?? "") ?? ""}`;
     const stale = sessions.filter(
       (s) => s.threadId && seen.get(s.id) !== versionOf(s),
     );
@@ -362,13 +390,18 @@ function filesKeeper(db: Database, work?: WorkKeeper) {
       const review = reviews.get(thread);
       const turn = turns.get(thread);
       const view = {
-        ...pathView(s, workOf.get(s.id), connections(thread)),
+        ...pathView(
+          s,
+          workOf.get(s.id),
+          connections(thread),
+          originals.get(s.id),
+        ),
         ...(review
           ? {
               reviewedAt: review.at,
               reviewOutdated: turn
                 ? review.key !==
-                  reviewKey(s.id, s.revision, turn, workOf.get(s.id))
+                  reviewKey(s.id, s.revision, turn, workOf.get(s.id), s.sidebar)
                 : undefined,
             }
           : {}),
@@ -389,7 +422,8 @@ function filesKeeper(db: Database, work?: WorkKeeper) {
     }
     try {
       const pending = sessions.flatMap((session) =>
-        workOf.has(session.id) || !waitingView(session).length
+        workOf.has(session.id) ||
+        (!session.sidebar && !waitingView(session).length)
           ? []
           : [
               {

@@ -107,7 +107,8 @@ function memberships({ session: s, work }: Known, busy: Map<string, unknown>) {
   });
 }
 
-const partOf = (s: Session) => s.group.split(" / ")[1] ?? null;
+const partOf = (s: Session) =>
+  s.group.split(" / ").slice(1).join(" / ") || null;
 
 function openTasks(
   { session: s, work, asks }: ReturnType<typeof groupedRequests>[number],
