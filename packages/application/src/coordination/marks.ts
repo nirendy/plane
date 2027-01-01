@@ -33,9 +33,9 @@ export function paths(store: SessionStore) {
     at,
     save(this: void, thread: string, m: Mark, now: Moment) {
       const s = at(thread);
-      const next = s
-        ? reconcileInbox(mark(s, m, now), s)
-        : first(thread, m, now);
+      const marked = s ? mark(s, m, now) : first(thread, m, now);
+      if (marked === s) return marked;
+      const next = m.type === "decision" ? marked : reconcileInbox(marked, s);
       if (m.type === "handoff" || m.type === "revise" || m.type === "assess") {
         const { ticket } = ticketFor(next, m.id);
         const attention = next.routes?.[m.id]?.attention;

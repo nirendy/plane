@@ -1,6 +1,8 @@
 import type { Requirement, Route, Session, Step, Topic } from "../session";
 import { newSession, newTopic, reassign, userEdits } from "../topics";
 import { assess } from "./attention";
+import { appendDecision, type DecisionHistory } from "./decision-history";
+export { decisionEntries } from "./decision-history";
 import { inherited } from "./goals";
 import { withSteps } from "./steps";
 
@@ -29,6 +31,12 @@ export type Mark =
   | { type: "project"; name: string }
   | { type: "goal"; goal: string }
   | { type: "want"; label: string }
+  | {
+      type: "decision";
+      decision: string;
+      title: string;
+      entries: DecisionHistory["entries"];
+    }
   | { type: "check"; number: number; check: Checked }
   | { type: "steps"; steps: Step[] };
 type Checked = NonNullable<Requirement["check"]>;
@@ -169,6 +177,19 @@ export function mark(s: Session, m: Mark, now: Moment): Session {
         ...save(s, now, { topic, text: `[goal] ${goal}` }),
         title: goal,
       };
+    }
+    case "decision": {
+      if (s.control && s.control.mode !== "open")
+        throw new Refusal("This path is paused.");
+      const before = s.decisionHistory ?? [];
+      const decisionHistory = appendDecision(
+        before,
+        m.decision,
+        m.title,
+        m.entries,
+      );
+      if (before === decisionHistory) return s;
+      return { ...s, decisionHistory, revision: s.revision + 1 };
     }
     case "want":
       return want(s, m, now);

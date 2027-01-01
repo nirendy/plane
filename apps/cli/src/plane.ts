@@ -10,6 +10,7 @@ import {
 import { parseArgs } from "node:util";
 import { checklist, outline } from "@plane/application/outline";
 import type { Mark } from "@plane/application/marks";
+import { decisionEntries } from "@plane/domain/marks";
 import { checkStates, type Session } from "@plane/domain/session";
 import { feedback, localPath, update, watch } from "@plane/local/marks";
 import { relatedTo } from "@plane/local/related";
@@ -27,6 +28,8 @@ plane recover  Find unchecked requests in this conversation if it has no list ye
 plane related "what you plan to do"
 plane open "question" [--detour] [--under ID]
 plane close ID "what you chose, over what, and why"
+plane decision ID "decision title" ENTRIES_JSON
+plane decisions [ID]  Read decision history with its sources
 plane park ID "what would bring it back"
 plane return ID
 plane handoff ID "what the user must do" ASSESSMENT_JSON
@@ -59,6 +62,8 @@ Revise wording without asking again. For a different action, hand off again. Wit
 Start a handoff with the action. Ask for a merge in a sentence of its own, "Merge REPOSITORY #NUMBER.", so a reader can tell when it is done.
 Add each thing the user asks you to build or change, in their words. It works only when they can use it today. An answer, a plan or an unmerged change is not enough. A rule for agents works only after you saw them follow it. Drop a request only when the user changed their mind.
 The main agent maintains the path. Record the project, requests, corrections, decisions and remaining work as they change. No background reader fills gaps.
+Use decision for a choice the user may need to revisit. Keep the same ID and title. Append material changes as they happen, or recover them from verified sources on request. Order entries by when they happened. State why the choice changed. Use decision and correction entries only for the user's own words. Record an agent recommendation as an option. Cite the exact turn or document for each entry. Use decisions to recover why a choice changed. In T3, get the message ID, source time and a short exact excerpt from the original message. Use a citation such as t3-citation://v1/ENV/THREAD/MESSAGE?text=Use+buttons&start=0&end=11&prefix=&suffix=. URL-encode each ID and query value. Set the entry time and text to the source time and exact excerpt.
+ENTRIES_JSON: [{"at":"2026-01-02T16:30:00Z","kind":"goal|option|objection|correction|decision|evidence","by":"user|agent|external","text":"what changed and why","sources":[{"label":"source title","url":"https://example.org/discussion#turn-1"}]}]
 Use a step for a major change of focus. It includes the current topic. Reuse the ID when you return. Check each request against the live result before you finish.`;
 
 const args = process.argv.slice(2);
@@ -112,6 +117,15 @@ try {
       process.exit();
     }
     const path = localPath(thread, !t3);
+    if (verb === "decisions") {
+      if (rest.length > 1) throw Error(usage);
+      const history = await path.history();
+      const [id] = rest;
+      const found = id ? history.filter((row) => row.id === id) : history;
+      if (id && !found.length) throw Error(`Unknown decision: ${id}`);
+      console.log(JSON.stringify(found, null, 2));
+      process.exit();
+    }
     if (verb === "review") {
       if (rest.length) throw Error(usage);
       const { session: current, key, decisions, links } = path.review();
@@ -142,10 +156,13 @@ try {
       if (rest.length) throw Error(usage);
       await path.recover();
     }
+    const m = verb && verb !== "recover" ? parse(path.session()) : null;
     const s =
-      verb && verb !== "recover"
-        ? path.save(parse(path.session()))
-        : path.session();
+      m?.type === "decision"
+        ? await path.recordDecision(m)
+        : m
+          ? path.save(m)
+          : path.session();
     if (verb) {
       try {
         acknowledge(session, t3, "updated");
@@ -201,6 +218,13 @@ function parse(s: Session | undefined): Mark {
       };
     case "close 2":
       return { type: "close", id: first, outcome: second };
+    case "decision 3":
+      return {
+        type: "decision",
+        decision: first,
+        title: second,
+        entries: decisionEntries(JSON.parse(third) as unknown),
+      };
     case "park 2":
       return { type: "park", id: first, until: second };
     case "return 1":

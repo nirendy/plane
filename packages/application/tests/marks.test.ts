@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
-import type { Mark } from "@plane/domain/marks";
+import { decisionEntries, type Mark } from "@plane/domain/marks";
 import type { Session } from "@plane/domain/session";
 import { paths } from "../src/coordination/marks";
 import { outline } from "../src/coordination/outline";
+import { pathView, waitingView } from "../src/coordination/view";
 
 const at = (second: number) =>
   new Date(Date.UTC(2026, 0, 1, 0, 0, second)).toISOString();
@@ -175,4 +176,64 @@ test("Correcting one handoff erased a shared blocker or user edit → protect th
     text: '[edit] {"question":"Which size?"}',
   });
   expect(withdraw).toThrow("user edit");
+});
+
+test("The path displayed only the latest decision outcome → retain earlier choices, attribution and sources after a change", () => {
+  const { save, get } = setup();
+  save(open("root"));
+  save(open("kiosk"));
+  save({ type: "handoff", id: "kiosk", bring: "Choose an input method." });
+  const pending = waitingView(get());
+  type Entry = NonNullable<
+    Session["decisionHistory"]
+  >[number]["entries"][number];
+  const screens: Entry = {
+    at: at(2),
+    kind: "option",
+    by: "agent",
+    text: "Suggest a touchscreen for more controls.",
+    sources: [{ label: "Agent suggestion", url: "https://example.org/turn/2" }],
+  };
+  const buttons: Entry = {
+    at: at(4),
+    kind: "decision",
+    by: "user",
+    text: "Choose physical buttons so the kiosk works with gloves.",
+    sources: [{ label: "User decision", url: "https://example.org/turn/4" }],
+  };
+  const evidence: Entry = {
+    at: at(6),
+    kind: "evidence",
+    by: "external",
+    text: "The accessibility trial found that voice controls worked better.",
+    sources: [{ label: "Trial results", url: "https://example.org/trial" }],
+  };
+  const voice: Entry = {
+    at: at(8),
+    kind: "decision",
+    by: "user",
+    text: "Switch to voice controls based on the trial.",
+    sources: [{ label: "User decision", url: "https://example.org/turn/8" }],
+  };
+  const record = (entries: unknown[]) =>
+    save({
+      type: "decision",
+      decision: "input",
+      title: "Choose kiosk input",
+      entries: decisionEntries(entries),
+    });
+  record([screens, buttons]);
+  record([voice]);
+  const late = record([evidence]);
+  expect(record([evidence, voice]).revision).toBe(late.revision);
+  expect(() => record([{ ...voice, by: "agent" }])).toThrow("user");
+  expect(get().decisionHistory).toEqual([
+    {
+      id: "input",
+      title: "Choose kiosk input",
+      entries: [screens, buttons, evidence, voice],
+    },
+  ]);
+  expect(pathView(get())).not.toHaveProperty("decisionHistory");
+  expect(waitingView(get())).toEqual(pending);
 });
