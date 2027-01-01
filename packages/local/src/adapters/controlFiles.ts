@@ -28,7 +28,23 @@ const announce = () => join(dataFolder(), "controls.json");
 function publish(path: string, value: unknown) {
   const temp = `${path}.${crypto.randomUUID()}`;
   writeFileSync(temp, JSON.stringify(value), { mode: 0o600, flag: "wx" });
-  renameSync(temp, path);
+  try {
+    renameSync(temp, path);
+  } catch (error) {
+    rmSync(temp, { force: true });
+    throw error;
+  }
+}
+
+function publishReceipt(path: string, reply: unknown) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      publish(path, reply);
+      return;
+    } catch {
+      if (attempt === 1) console.error("Review receipt not confirmed.");
+    }
+  }
 }
 
 export function heartbeat() {
@@ -148,7 +164,7 @@ export async function nextControl() {
       !Number.isSafeInteger(request.at) ||
       Math.abs(Date.now() - request.at) > 2 * minute
     ) {
-      publish(result, {
+      publishReceipt(result, {
         ok: false,
         message: "Wrong computer or expired request. Please try again.",
       });
@@ -166,7 +182,7 @@ export async function nextControl() {
     return {
       request,
       authorized,
-      finish: (reply: unknown) => publish(result, reply),
+      finish: (reply: unknown) => publishReceipt(result, reply),
     };
   }
   return;
