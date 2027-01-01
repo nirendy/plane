@@ -27,7 +27,7 @@ export function discovery(db: Database) {
     const { glossary } = config;
     const { check, key } = settings(config);
     const now = Date.now();
-    const published = save.consultations();
+    const published = save.glossaryReads();
     if (glossary?.discover !== true || !check.trim()) {
       last = "";
       for (const [thread] of published) save.consulted(thread);
