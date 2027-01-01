@@ -36,7 +36,7 @@ export function sharedFiles() {
         ),
       );
     },
-    consultations() {
+    glossaryReads() {
       const dir = `${folder}/glossary-reads`;
       return existsSync(dir)
         ? readdirSync(dir)
