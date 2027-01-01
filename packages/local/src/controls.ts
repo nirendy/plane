@@ -4,7 +4,7 @@ import { heartbeat, nextControl } from "./adapters/controlFiles";
 import { saveReview } from "./adapters/saveReview";
 import { sqliteMemory } from "./adapters/sqlite";
 
-export function controls(db: Database) {
+function controls(db: Database) {
   const memory = sqliteMemory(db);
   return async () => {
     const job = await nextControl();
