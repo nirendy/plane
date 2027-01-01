@@ -12,6 +12,7 @@ import { checklist, outline } from "@plane/application/outline";
 import type { Mark } from "@plane/application/marks";
 import { checkStates, type Session } from "@plane/domain/session";
 import { feedback, localPath, update, watch } from "@plane/local/marks";
+import { ratedAnswers } from "@plane/local/ratings";
 import { relatedTo } from "@plane/local/related";
 import { exchange } from "./agent";
 
@@ -31,6 +32,7 @@ plane park ID "what would bring it back"
 plane return ID
 plane handoff ID "what the user must do" ASSESSMENT_JSON
 plane assess ID ASSESSMENT_JSON
+plane ratings  List up to 100 permitted conversation and answer ratings on this computer by importance and recency
 plane feedback [--all]  Count explicit feedback by month and judgment in this chat or across permitted local paths
 plane revise ID "clearer question" "same action with context" ASSESSMENT_JSON
 plane withdraw ID "evidence that the user no longer needs to act"
@@ -82,6 +84,8 @@ try {
     await exchange([verb, ...rest]);
   else if (verb === "watch") await watch();
   else if (verb === "update") await update(rest);
+  else if (verb === "ratings")
+    console.log(JSON.stringify(await ratedAnswers()));
   else if (verb === "feedback") {
     const { values } = parseArgs({
       args: rest,
