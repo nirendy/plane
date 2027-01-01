@@ -15,9 +15,18 @@ function controls(db: Database) {
       authorized,
     } = job;
     try {
-      await visibleTurns(thread);
+      const turns = await visibleTurns(thread);
       if (!authorized()) throw Error();
-      finish(await saveReview(memory, environment, thread, action, authorized));
+      finish(
+        await saveReview(
+          memory,
+          environment,
+          thread,
+          turns,
+          action,
+          authorized,
+        ),
+      );
     } catch {
       finish({
         ok: false,

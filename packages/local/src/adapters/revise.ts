@@ -44,6 +44,9 @@ function text(value: unknown, max: number): asserts value is string {
   );
 }
 
+export const termKey = (word: string) =>
+  word.toLowerCase().replace(/[^a-z0-9]/g, "");
+
 const normalized = (s: string) =>
   s.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
 const record = (v: unknown): v is Fields =>
@@ -131,7 +134,7 @@ function rule(
   ruling: Ruling,
   at: string,
   thread: string | undefined,
-  kind: "decision" | "tenet" | "term",
+  decision: boolean,
 ) {
   check(
     row.status === "proposed" &&
@@ -145,7 +148,7 @@ function rule(
   );
   const accept = ruling === "accept";
   return {
-    status: accept ? "accepted" : kind === "term" ? "rejected" : "dismissed",
+    status: accept ? "accepted" : "dismissed",
     ruled: {
       outcome: accept ? "accept" : "dismiss",
       by: "Principal",
@@ -153,7 +156,7 @@ function rule(
       thread,
       said: ruling,
     },
-    ...(accept && kind === "decision" ? { accepted_at: at.slice(0, 10) } : {}),
+    ...(accept && decision ? { accepted_at: at.slice(0, 10) } : {}),
   };
 }
 
@@ -188,7 +191,7 @@ function reason(
   if (ruling)
     return {
       path,
-      fields: rule(row, ruling, at, thread, decision ? "decision" : "tenet"),
+      fields: rule(row, ruling, at, thread, decision),
     };
   const fields: Fields = {};
   if (statement !== undefined)
@@ -210,55 +213,59 @@ function glossary(
   const terms = root.terms;
   const pending = root.requests === undefined ? [] : root.requests;
   check(Array.isArray(terms) && Array.isArray(pending));
-  const name = normalized(term);
-  const matches = [...terms, ...pending].filter(
-    (row: unknown): row is Fields & { term: string } => {
-      check(record(row) && typeof row.term === "string" && row.term.trim());
-      if (edit.kind === "request" && row.aliases !== undefined) {
-        check(Array.isArray(row.aliases));
-        for (const alias of row.aliases) {
-          check(typeof alias === "string");
-          if (normalized(alias) === name) return true;
-        }
-      }
-      return normalized(row.term) === name;
-    },
-  );
+  const keys = new Set<string>();
+  for (const entry of [...terms, ...pending]) {
+    check(record(entry) && typeof entry.term === "string" && entry.term.trim());
+    for (const list of [entry.avoid, entry.aliases, entry.related])
+      check(
+        list === undefined ||
+          (Array.isArray(list) &&
+            list.every((v: unknown) => typeof v === "string" && v.trim())),
+      );
+    for (const label of [entry.term, ...((entry.aliases ?? []) as string[])]) {
+      const key = termKey(label);
+      check(!keys.has(key), "This glossary has duplicate names or aliases.");
+      keys.add(key);
+    }
+  }
+  for (const row of terms) {
+    check(
+      typeof row.definition === "string" &&
+        row.definition.trim() &&
+        (row.status === undefined ||
+          row.status === "accepted" ||
+          row.status === "proposed"),
+    );
+  }
   if (edit.kind === "request") {
-    check(!matches.length, "This glossary already has that term or request.");
+    const key = termKey(term);
+    check(
+      key && !keys.has(key),
+      "Choose a distinct term with letters or numbers.",
+    );
     const item = { term, status: "proposed", proposed_at: at };
     return definition
       ? { append: "terms", item: { ...item, definition } }
       : { append: "requests", item };
   }
-  const [row] = matches;
-  const index = terms.indexOf(row);
-  check(
-    matches.length === 1 && index !== -1 && row.term.trim() === term,
-    "Cannot identify a unique glossary entry.",
-  );
-  check(
-    typeof row.definition === "string" &&
-      row.definition.trim() &&
-      (row.status === undefined ||
-        row.status === "active" ||
-        row.status === "accepted" ||
-        row.status === "proposed"),
-  );
+  const index = terms.findIndex((entry) => entry.term.trim() === term);
+  check(index !== -1, "Cannot identify this glossary entry.");
+  const row = terms[index];
   const path = ["terms", index];
-  if (edit.ruling === "remove") return { path, fields: { status: "removed" } };
-  if (edit.ruling)
-    return { path, fields: rule(row, edit.ruling, at, thread, "term") };
+  if (edit.ruling === "remove") return { remove: "terms", index };
+  if (edit.ruling) {
+    const fields = rule(row, edit.ruling, at, thread, false);
+    return edit.ruling === "reject"
+      ? { remove: "terms", index }
+      : { path, fields };
+  }
   const fields: Fields = {};
   if (definition !== undefined) fields.definition = definition;
-  if (edit.avoid !== undefined) {
-    check(
-      row.avoid === undefined ||
-        (Array.isArray(row.avoid) &&
-          row.avoid.every((v: unknown) => typeof v === "string" && v.trim())),
-    );
-    if (row.avoid !== undefined || edit.avoid.length) fields.avoid = edit.avoid;
-  }
+  if (
+    edit.avoid !== undefined &&
+    (row.avoid !== undefined || edit.avoid.length)
+  )
+    fields.avoid = edit.avoid;
   return { path, fields };
 }
 

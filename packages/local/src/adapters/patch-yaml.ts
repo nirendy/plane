@@ -14,10 +14,14 @@ import {
 type Fields = Record<string, unknown>;
 type Change =
   | { path: (string | number)[]; fields: Fields }
+  | { remove: string; index: number }
   | { append: string; item: Fields };
 
 function parse(text: string) {
-  const doc = parseDocument(text, { prettyErrors: false });
+  const doc = parseDocument(text, {
+    prettyErrors: false,
+    keepSourceTokens: true,
+  });
   if (doc.errors.length || doc.warnings.length || !isMap(doc.contents))
     throw Error();
   const comments = [doc.commentBefore, doc.comment];
@@ -87,7 +91,45 @@ export function patchYaml(text: string, plan: (data: Fields) => Change) {
     edits.push({ start, end, value });
   }
 
-  if ("append" in change && doc.has(change.append)) {
+  if ("remove" in change) {
+    const { remove, index } = change;
+    const list = doc.getIn([remove], true);
+    if (!isSeq(list)) throw Error();
+    const row = list.items[index];
+    const tokens = list.srcToken;
+    if (
+      !isMap(row) ||
+      !row.range ||
+      !tokens ||
+      (tokens.type !== "block-seq" && tokens.type !== "flow-collection")
+    )
+      throw Error();
+    const [first, end] = row.range;
+    if (tokens.type === "flow-collection") {
+      const comma = (i: number) =>
+        tokens.items[i]?.start.find((t) => t.type === "comma");
+      const separator = comma(index + 1) ?? comma(index);
+      if (separator)
+        edits.push({
+          start: separator.offset,
+          end: separator.offset + 1,
+          value: "",
+        });
+      edits.push({ start: first, end, value: "" });
+    } else {
+      const dash = tokens.items[index].start.find(
+        (t) => t.type === "seq-item-ind",
+      );
+      if (!dash) throw Error();
+      const start = text.lastIndexOf("\n", dash.offset - 1) + 1;
+      const indent = text.slice(start, dash.offset);
+      if (indent.trim()) throw Error();
+      const empty =
+        (indent || "  ") + "[]" + (text[end - 1] === "\n" ? newline : "");
+      edits.push({ start, end, value: list.items.length === 1 ? empty : "" });
+    }
+    list.delete(index);
+  } else if ("append" in change && doc.has(change.append)) {
     const target = doc.getIn([change.append], true);
     if (!isSeq(target)) throw Error();
     insert(target, change.item);
@@ -119,7 +161,7 @@ export function patchYaml(text: string, plan: (data: Fields) => Change) {
   const saved = parse(result);
   if (
     !isDeepStrictEqual(saved.doc.toJS(), doc.toJS()) ||
-    !isDeepStrictEqual(saved.comments, comments)
+    (!("remove" in change) && !isDeepStrictEqual(saved.comments, comments))
   )
     throw Error();
   return result;

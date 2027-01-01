@@ -4,6 +4,7 @@ import type { reasoning } from "@plane/application/reasons";
 import type { glossaryOf } from "@plane/application/glossary";
 import type { Records } from "./records";
 import type { Edit } from "./revise";
+import { glossaryReads } from "./t3/glossary";
 import { dataFolder } from "./sqlite";
 
 export type Review =
@@ -61,7 +62,7 @@ function allowed(
   if (!path.startsWith(config.root + "/")) return false;
   const name = path.slice(config.root.length + 1);
   return reason
-    ? /^[\w-]+\/(?:tenets\.yaml|decisions\/(?:[\w-]+\/)*\d+-[\w-]+\.md)$/.test(
+    ? /^[\w-]+\/(?:(?:[\w-]+\/)*tenets\.yaml|decisions\/(?:[\w-]+\/)*\d+-[\w-]+\.md)$/.test(
         name,
       )
     : /^[\w-]+\/(?:[\w-]+\/)*(?:glossary|glossary\/[\w-]+)\.yaml$/.test(name);
@@ -70,6 +71,7 @@ function allowed(
 export function published(
   thread: string,
   action: Review,
+  turns: string[],
   config: NonNullable<Records["glossary"]>,
 ) {
   const { source, revision } = action;
@@ -101,13 +103,29 @@ export function published(
         row.revision === revision &&
         (action.kind === "history" || id === action.record)
       )
-        return { previous: row };
+        return {
+          previous: row,
+          referenced:
+            action.kind === "reason" &&
+            action.ruling === "reject" &&
+            Object.values(library.reasons.records).some(
+              (r) =>
+                ["accepted", "proposed"].includes(r.status) &&
+                r.links.some((link) => link.target === id),
+            ),
+        };
     }
   }
   if (action.kind === "reason" || !allowed(source, config, false)) return;
   const terms = [...scopes, library.global].flatMap(
     (s) => library.books[s] ?? [],
   );
+  const fits = (t: Term) =>
+    t.source === source &&
+    t.revision === revision &&
+    (action.kind !== "term" || t.term === action.term);
+  const scoped = terms.find(fits);
+  if (scoped) return { previous: scoped };
   if (config.discover) {
     const extra = publication<{ books: Books; expiresAt: number }>(
       `glossary-reads/${key}`,
@@ -116,15 +134,21 @@ export function published(
       extra &&
       Number.isFinite(extra.expiresAt) &&
       extra.expiresAt > Date.now()
-    )
-      terms.push(...Object.values(extra.books).flat());
+    ) {
+      const current = glossaryReads(
+        thread,
+        {
+          files: new Set(Object.keys(extra.books)),
+          space: config.space,
+          lookups: config.lookups ?? {},
+        },
+        turns,
+      );
+      for (const { book } of current) {
+        const entry = extra.books[book]?.find(fits);
+        if (entry) return { previous: entry };
+      }
+    }
   }
-  const term = terms.find(
-    (t) =>
-      t.source === source &&
-      t.revision === revision &&
-      (action.kind !== "term" || t.term === action.term),
-  );
-  if (term) return { previous: term };
   return;
 }

@@ -2,6 +2,7 @@ import { command, inTemporaryFolder } from "./command";
 import { localEnvironment, visibleTurns } from "./controlAccess";
 import { published, type Review } from "./publications";
 import { records, visible } from "./records";
+import { glossaryConflict } from "./glossaryConflict";
 import { revise } from "./revise";
 import { contentRevision, refreshBooks } from "./revision";
 import { secret } from "./sources";
@@ -28,6 +29,7 @@ export async function saveReview(
   memory: Memory,
   environment: string,
   thread: string,
+  turns: string[],
   request: Review & { why?: string },
   authorized: () => boolean,
 ) {
@@ -41,8 +43,14 @@ export async function saveReview(
     secret.test(JSON.stringify(request))
   )
     return conflict;
-  const match = published(thread, action, glossary);
+  const match = published(thread, action, turns, glossary);
   if (!match || !visible(hidden, match)) return conflict;
+  if (match.referenced)
+    return {
+      ok: false,
+      message:
+        "A current record still refers to this proposal. Review those links before dismissing it.",
+    };
   const { source, revision } = action;
   const key = `edits ${source}`;
   const history = memory.get<Change[]>(key) ?? [];
@@ -54,6 +62,14 @@ export async function saveReview(
         (row) => visible(hidden, row) && !secret.test(row.summary),
       ),
     };
+  if (
+    action.kind === "request" ||
+    (action.kind === "term" &&
+      ["reject", "remove"].includes(action.ruling ?? ""))
+  ) {
+    const problem = await glossaryConflict(config, action);
+    if (problem) return { ok: false, message: problem };
+  }
   const path = `knowledge/${source}`;
   const sb = ["sb", "-s", glossary.space, "--timeout", "60", "fs"];
   const ticket = await run<Ticket>(["vault-commit", "begin", "--", path]);
@@ -95,12 +111,12 @@ export async function saveReview(
     };
   }
   if (text === file.content) return { ok: false, message: "Nothing changed." };
-  await visibleTurns(thread);
+  const current = await visibleTurns(thread);
   if (
     !authorized() ||
     environment !== localEnvironment() ||
     JSON.stringify(records()) !== JSON.stringify(config) ||
-    !published(thread, action, glossary)
+    !published(thread, action, current, glossary)
   )
     return conflict;
   const operation =
