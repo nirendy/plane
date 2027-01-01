@@ -34,7 +34,10 @@ export async function glossaryLibrary({ glossary, hidden }: Records) {
   const { space, root, global, aliases = {} } = glossary;
   const sb = (...args: string[]) =>
     inTemporaryFolder((dir) =>
-      command(["sb", "-s", space, "fs", ...args], { dir, timeout: 15_000 }),
+      command(["sb", "-s", space, "fs", ...args, "--timeout", "60"], {
+        dir,
+        timeout: 65_000,
+      }),
     );
   const allowed = (path: string) =>
     path.startsWith(root + "/") &&
