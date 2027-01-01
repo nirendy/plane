@@ -46,3 +46,21 @@ export function glossaryOf(s: Session, work?: Work) {
     })),
   };
 }
+
+export function consulted(
+  reads: { at: string; book: string }[],
+  turns: string[],
+  session?: Session,
+) {
+  const visits = session ? glossaryOf(session).visits.map((v) => v.since) : [];
+  const starts = [
+    ...turns.filter((at) => !visits.length || at < visits[0]),
+    ...visits,
+  ];
+  const byTime = starts.map((since) => ({ since, books: new Set<string>() }));
+  for (const { at, book } of reads) {
+    const visit = byTime.findLast((v) => v.since <= at);
+    visit?.books.add(book);
+  }
+  return byTime.map(({ since, books }) => ({ since, books: [...books] }));
+}

@@ -163,7 +163,11 @@ export const saidBefore = (db: Database, thread: string, at: string) =>
     )
     .get(thread, at)?.text ?? "";
 
-export function endedSince(since: string, path = statePath()): EndedTurn[] {
+export function endedSince(
+  since: string,
+  path = statePath(),
+  latestCompleted = false,
+): EndedTurn[] {
   if (!existsSync(path)) return [];
   const db = new Database(path, { readonly: true });
   try {
@@ -171,7 +175,7 @@ export function endedSince(since: string, path = statePath()): EndedTurn[] {
       .query<{ thread: string; until: string | null }, [string]>(
         `SELECT t.thread_id thread, (
         SELECT r.completed_at FROM orchestration_v2_projection_runs r
-        WHERE r.thread_id=t.thread_id ORDER BY r.ordinal DESC LIMIT 1) until
+        WHERE r.thread_id=t.thread_id ${latestCompleted ? "AND r.completed_at IS NOT NULL" : ""} ORDER BY r.ordinal DESC LIMIT 1) until
       FROM orchestration_v2_projection_threads t
       WHERE t.deleted_at IS NULL AND t.archived_at IS NULL AND t.updated_at>=?
         AND EXISTS (SELECT 1 FROM orchestration_v2_projection_messages m

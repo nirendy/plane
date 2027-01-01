@@ -70,6 +70,7 @@ export function reasoning(
     }),
   );
   const books = new Map<string, Record<string, string>>();
+  const ties = new Map<string, Record<string, string[]>>();
   for (const [scope, file] of owners) {
     const candidates = new Map<string, Map<string, string>>();
     function alias(name: string, id: string) {
@@ -111,6 +112,12 @@ export function reasoning(
       }
     }
     include(file, scope === "$shared" ? "base#" : "");
+    const multiple = Object.fromEntries(
+      [...candidates.values()]
+        .filter((matches) => matches.size > 1)
+        .map((matches) => [[...matches.values()][0], [...matches.keys()]]),
+    );
+    if (Object.keys(multiple).length) ties.set(scope, multiple);
     const book = Object.fromEntries(
       [...candidates.values()].flatMap((matches) => {
         const id = unique(matches.keys());
@@ -119,5 +126,9 @@ export function reasoning(
     );
     if (Object.keys(book).length) books.set(scope, book);
   }
-  return { records, books: Object.fromEntries(books) };
+  return {
+    records,
+    books: Object.fromEntries(books),
+    matches: Object.fromEntries(ties),
+  };
 }

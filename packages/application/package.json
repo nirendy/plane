@@ -14,6 +14,7 @@
     "./view": "./src/coordination/view.ts",
     "./tasks": "./src/coordination/tasks.ts",
     "./connections": "./src/coordination/connections.ts",
+    "./glossary": "./src/coordination/glossary.ts",
     "./reasons": "./src/coordination/reasons.ts",
     "./work": "./src/coordination/work.ts"
   },
