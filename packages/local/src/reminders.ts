@@ -145,7 +145,7 @@ export function reminder(input: Input) {
   const thread = process.env.T3CODE_THREAD_ID || nativeThread(session);
   if (thread?.startsWith("thread:delegated-task:")) return;
   const command = `plane --session ${session}`;
-  const tip = `Keep Plane current for this request. Use ${command} to check the goal and record new requests, corrections, decisions or results. Before finishing, recheck open decisions against new evidence. Use ${command} review for an existing path. Update the action, reply, priority, trade-offs and applicable tenets together. Confirm an actual check with ${command} reviewed KEY. If nothing changed and no review was needed, run ${command} unchanged. Do not create an item just to answer a question.`;
+  const tip = `Keep Plane current for this request. Use ${command} to check the goal and record new requests, corrections, decisions or results. Before finishing, recheck open decisions against new evidence. Record significant choices and their sources with ${command} decision. Use ${command} review for an existing path. Update the action, reply, priority, trade-offs and applicable tenets together. Confirm an actual check with ${command} reviewed KEY. If nothing changed and no review was needed, run ${command} unchanged. Do not create an item just to answer a question.`;
   const turn = sessionKey(input.turn_id ?? input.prompt_id) ?? null;
   if (stop) {
     const db = checks();

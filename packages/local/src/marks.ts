@@ -11,10 +11,19 @@ import {
 } from "@plane/application/view";
 import { projectsView, type Project } from "@plane/application/tasks";
 import { consultations } from "./adapters/t3/consultations";
+import {
+  standaloneDecisionEntries,
+  verifyDecisionEntries,
+  readDecisionHistory,
+} from "./adapters/t3/decision-history";
 import { userMessages } from "./adapters/t3/chats";
 import { smallModel } from "./adapters/codex";
 import { glossaryBooks } from "./adapters/glossary";
 import { sharedFiles } from "./adapters/files";
+import {
+  decisionReadAccess,
+  decisionRequests,
+} from "./adapters/decision-requests";
 import { often } from "./adapters/forges";
 import { askToRead } from "./adapters/permit";
 import { describedProjects } from "./adapters/projects";
@@ -62,6 +71,22 @@ export function localPath(thread: string, standalone = false) {
   const path = paths(store);
   return {
     session: () => path.at(thread),
+    history: () => readDecisionHistory(path.at(thread), standalone),
+    async recordDecision(m: Extract<Mark, { type: "decision" }>) {
+      const entries = standalone
+        ? standaloneDecisionEntries(m.entries)
+        : await verifyDecisionEntries(thread, m.title, m.entries);
+      const saved = path.save(
+        thread,
+        { ...m, entries },
+        {
+          at: new Date().toISOString(),
+          heard: null,
+        },
+      );
+      if (!standalone) publishSaved(db);
+      return saved;
+    },
     review(expected?: string) {
       const memory = sqliteMemory(db);
       const result = db
@@ -196,6 +221,7 @@ export async function watch() {
     keepLinks(db, work),
     keepGlossaries(db),
     keepFiles(db, work),
+    keepDecisionReads(db),
     keepStates(work),
   ]);
 }
@@ -223,6 +249,16 @@ export async function update(threads: string[]) {
   await publishGlossary(names);
   await discovery(db)(threads);
   console.log(JSON.stringify(count));
+}
+
+async function keepDecisionReads(db: Database) {
+  const read = decisionRequests(db);
+  for (;;) {
+    await read().catch(() =>
+      console.error("Could not process decision history requests."),
+    );
+    await Bun.sleep(1_000);
+  }
 }
 
 async function keepStates(work: WorkKeeper) {
@@ -324,8 +360,10 @@ function filesKeeper(db: Database, work?: WorkKeeper) {
       }),
     );
     const turns = userTurns([...reviews.keys()]);
+    const decisionReads = decisionReadAccess();
+    const mailbox = decisionReads ? JSON.stringify(decisionReads) : "";
     const versionOf = (s: (typeof sessions)[number]) =>
-      `${s.revision} ${work?.version() ?? 0} ${reviews.get(s.threadId ?? "")?.at ?? ""} ${turns.get(s.threadId ?? "") ?? ""}`;
+      `${s.revision} ${work?.version() ?? 0} ${reviews.get(s.threadId ?? "")?.at ?? ""} ${turns.get(s.threadId ?? "") ?? ""} ${s.decisionHistory?.length ? mailbox : ""}`;
     const stale = sessions.filter(
       (s) => s.threadId && seen.get(s.id) !== versionOf(s),
     );
@@ -357,6 +395,9 @@ function filesKeeper(db: Database, work?: WorkKeeper) {
       const turn = turns.get(thread);
       const view = {
         ...pathView(s, workOf.get(s.id), connections(thread)),
+        ...(s.decisionHistory?.length && decisionReads
+          ? { decisionReads }
+          : {}),
         ...(review
           ? {
               reviewedAt: review.at,

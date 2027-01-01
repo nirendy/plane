@@ -3,7 +3,6 @@ import type {
   TranscriptReader,
 } from "@plane/application/ports";
 import {
-  type State,
   type Transcript,
   changeRequest,
   publishRequest,
@@ -12,6 +11,7 @@ import { readTurns } from "./adapters/t3/turns";
 import { dataFolder, openStore, sqliteSessions } from "./adapters/sqlite";
 import { publishSaved } from "./marks";
 import { activity } from "./adapters/t3/activity";
+import type { Session } from "@plane/protocol";
 import type { Database } from "bun:sqlite";
 import {
   type ConversationPorts,
@@ -56,6 +56,10 @@ export function serve({
     readActivity,
     transcript,
   );
+  const show = <T extends Session>({ decisionHistory, ...session }: T) => ({
+    ...session,
+    ...(decisionHistory?.length ? { hasDecisionHistory: true } : {}),
+  });
   const headers = {
     "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",
@@ -96,7 +100,11 @@ export function serve({
               : app.change(changeRequest(await req.json()));
           const compact = new URL(req.url).searchParams.get("compact") === "1";
           return Response.json(
-            compact ? { ...result, history: result.history.slice(-3) } : result,
+            show(
+              compact
+                ? { ...result, history: result.history.slice(-3) }
+                : result,
+            ),
             { headers },
           );
         } catch (e) {
@@ -113,7 +121,7 @@ export function serve({
           .state()
           .sessions.find((s) => id && s.threadId === id);
         return session
-          ? Response.json(session, { headers })
+          ? Response.json(show(session), { headers })
           : failure("No linked map for this thread.", 404);
       }
       const params = new URL(req.url).searchParams;
@@ -156,9 +164,16 @@ export function serve({
             });
             s.history = s.history.slice(-3);
           }
-        return Response.json({ ...state, activity: work } satisfies State, {
-          headers,
-        });
+        return Response.json(
+          {
+            ...state,
+            sessions: state.sessions.map(show),
+            activity: work,
+          },
+          {
+            headers,
+          },
+        );
       }
       if (path === "/api/events") {
         srv.timeout(req, 0);

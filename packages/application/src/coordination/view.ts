@@ -24,6 +24,7 @@ export function pathView(
   const [root] = s.topics;
   return {
     revision: s.revision,
+    hasDecisionHistory: Boolean(s.decisionHistory?.length),
     question: root.question,
     topics: below(s, root).flatMap((t) =>
       branch(s, t, work, s.routes?.[t.id]?.scope === "outside" ? 1 : 0),

@@ -1,3 +1,5 @@
+import type { DecisionHistory } from "./work/decision-history";
+
 export type Topic = {
   id: string;
   parent: string | null;
@@ -107,6 +109,7 @@ export type Session = {
   interruptedWork?: WorkItem[];
   workReview?: Disposition[];
   decisionQueue?: DecisionCard[];
+  decisionHistory?: DecisionHistory[];
   answeredTickets?: string[];
   control?: Control;
   involvement?: Involvement;
