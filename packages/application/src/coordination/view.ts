@@ -20,6 +20,7 @@ export function pathView(
   s: Session,
   work: Work = nothing,
   connections: Connection[] = [],
+  glossarySession: Session = s,
 ) {
   const [root] = s.topics;
   return {
@@ -35,7 +36,7 @@ export function pathView(
       note: check?.note ?? "",
     })),
     projects: projectsOf(s, work),
-    glossary: glossaryOf(s, work),
+    glossary: glossaryOf(glossarySession, work),
     connections,
     ...(s.steps ? { steps: stepsView(s, work) } : {}),
   };
